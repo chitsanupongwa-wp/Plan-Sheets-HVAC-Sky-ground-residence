@@ -173,7 +173,7 @@ td.fin.duct{color:var(--blue)}
 <div class="app">
   <div class="top">
     <h1>Plan Sheets</h1>
-    <p>SKY GROUND RESIDENCE 38 (HVAC) 1st FIX · A3 landscape · 6 floors × 3 sheets · EN / ไทย</p>
+    <p>SKY GROUND RESIDENCE 38 (HVAC) 1st FIX · A3 landscape · 6 floors × 3 sheets · EN / ไทย · สร้างโดย Chitsanupong W.</p>
   </div>
 
   <div class="pickers" id="pickers">
@@ -185,7 +185,7 @@ td.fin.duct{color:var(--blue)}
 
   <div id="masterView" class="stack">
     <div class="mhead">
-      <label>Duct Work weight in summary % / น้ำหนักงานท่อลมในสรุป (%) : <input type="number" id="wDuct" min="0" max="100" step="5" value="50" aria-label="Duct Work weight percent"> %</label>
+      <label id="wLbl" hidden>Duct Work weight in summary % / น้ำหนักงานท่อลมในสรุป (%) : <input type="number" id="wDuct" min="0" max="100" step="5" value="50" aria-label="Duct Work weight percent"> %</label>
       <button class="btn" id="resetPct" type="button">Reset % to 29 Nov values</button>
       <span class="mnote">Status Date : / วันที่สถานะ : <b>29-Nov-26</b></span>
     </div>
@@ -270,6 +270,7 @@ td.fin.duct{color:var(--blue)}
   <div class="hint">Press Save to store plans, % values and drawings in the system. Unsaved edits stay in this browser until saved. Zones are numbered Z1–Z6 and match the Zone Plan rows.</div>
   </div>
 </div>
+<div class="hint" style="text-align:center;margin-top:8px">สร้างโดย Chitsanupong W. / Created by Chitsanupong W.</div>
 <div class="toast" id="toast" hidden></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -284,7 +285,7 @@ const KIDS = {}; ROWS.forEach(r=>{ const p = r.id.includes('.') ? r.id.split('.'
 const LEVEL = id => id==='0'?0 : (!id.includes('.') ? (['1','2','3','6','9','12'].includes(id)?1:2) : (['1','2'].includes(id.split('.')[0])?2:3));
 const leavesOf = id => !id.includes('.') ? (KIDS[id]||[]).flatMap(leavesOf) : [id];
 /* % overrides: editing % anywhere changes it everywhere */
-let PCT = ls_get('sg38:pct')||{}, WD = (ls_get('sg38:w')??50);
+let PCT = ls_get('sg38:pct')||{}, WD = (ls_get('sg38:w45')??45);
 function ls_get(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } }
 const leafPct = id => (PCT[id]!==undefined?PCT[id]:byId[id].p);
 function days(s,f){ let n=0; const a=Date.UTC(...s.split('-').map((v,i)=>i===1?v-1:+v)), b=Date.UTC(...f.split('-').map((v,i)=>i===1?v-1:+v)); for(let t=a;t<=b;t+=864e5) if(new Date(t).getUTCDay()!==0) n++; return n; }
@@ -352,7 +353,7 @@ function saveUI(){
   else{ st.classList.add('ok'); st.textContent='All changes saved'+(lastSaved?' · '+lastSaved:''); b.textContent='Saved'; }
 }
 const dbReady = (async()=>{
-  try{ if(window.claude&&claude.use){ DB=await claude.use('db'); ASSETS=await claude.use('assets'); DL=await claude.use('downloads'); $('dl').hidden=!DL; } }catch(e){ DB=null; }
+  try{ if(window.claude&&claude.use){ DB=await claude.use('db'); ASSETS=await claude.use('assets'); $('wLbl').hidden=!ASSETS; DL=await claude.use('downloads'); $('dl').hidden=!DL; } }catch(e){ DB=null; }
   saveUI();
 })();
 const stamp = ()=>{ const d=new Date(); return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'})+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}); };
@@ -379,7 +380,7 @@ async function saveAll(){
   const st=$('saveSt'); st.className='st'; st.textContent='Saving…'; $('saveBtn').disabled=true;
   try{
     for(const k of [...dirty]){
-      if(k==='master') await DB.doc('plan/master').set({pct:PCT,weight:WD,savedAt:new Date().toISOString()});
+      if(k==='master') await DB.doc('plan/master').set({pct:PCT,weight:WD,wv:2,savedAt:new Date().toISOString()});
       else await saveSheet(k);
       dirty.delete(k); persistDirty();
     }
@@ -391,7 +392,7 @@ async function saveAll(){
 $('saveBtn').onclick=saveAll;
 async function cloudMaster(){
   await dbReady; if(!DB||dirty.has('master')) return false;
-  try{ const s=await DB.doc('plan/master').get(); if(s.exists){ const d=s.data(); PCT=d.pct||{}; WD=d.weight??50; ls.set('sg38:pct',PCT); ls.set('sg38:w',WD); $('wDuct').value=WD; return true; } }catch(e){}
+  try{ const s=await DB.doc('plan/master').get(); if(s.exists){ const d=s.data(); PCT=d.pct||{}; WD=d.wv===2?d.weight:45; ls.set('sg38:pct',PCT); ls.set('sg38:w45',WD); $('wDuct').value=WD; return true; } }catch(e){}
   return false;
 }
 
@@ -448,7 +449,7 @@ function refreshMasterPct(){
     if(!leaf) tr.querySelector('.pctc span').textContent=Math.round(p*100)+'%'; });
 }
 $('wDuct').value=WD;
-$('wDuct').addEventListener('input',e=>{ WD=Math.max(0,Math.min(100,+e.target.value||0)); markDirty('master'); try{ localStorage.setItem('sg38:w',JSON.stringify(WD)); }catch(err){} refreshMasterPct(); });
+$('wDuct').addEventListener('input',e=>{ WD=Math.max(0,Math.min(100,+e.target.value||0)); markDirty('master'); try{ localStorage.setItem('sg38:w45',JSON.stringify(WD)); }catch(err){} refreshMasterPct(); });
 $('resetPct').onclick=()=>{ markDirty('master'); PCT={}; try{ localStorage.removeItem('sg38:pct'); }catch(e){} renderMaster(); toast('% values reset to the 29 Nov 2026 schedule.'); };
 addEventListener('hashchange',fromHash);
 
