@@ -1,0 +1,701 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plan Sheets</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: app chrome (sheet picker + drawing tools) above one A3-landscape sheet that mirrors the printed plan sheet. */
+:root{
+  --bg:#EEF1F5; --surface:#FFFFFF; --fg:#16202B; --muted:#5A6878; --line:#CBD3DD; --accent:#1F5FA8; --accent-fg:#FFFFFF; --focus:#1F5FA8;
+  --paper:#FFFFFF; --ink:#111111; --rule:#1A1A1A; --paper-line:#7A828C; --hdr:#D9E1F2;
+  --duct:#FCE4D6; --duct-ink:#C55A11; --ref:#E2EFDA; --ref-ink:#548235; --elec:#E4DFEC; --elec-ink:#7030A0;
+  --blue:#0000FF; --bar:#C6E0B4;
+  --sans:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',Arial,sans-serif; --mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#10151B;--surface:#1A222B;--fg:#E6EBF1;--muted:#98A5B4;--line:#2E3A47;--accent:#6FA8E8;--accent-fg:#0B1520;--focus:#8DBBF0;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10151B;--surface:#1A222B;--fg:#E6EBF1;--muted:#98A5B4;--line:#2E3A47;--accent:#6FA8E8;--accent-fg:#0B1520;--focus:#8DBBF0;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:14px;line-height:1.4;
+  padding-block:16px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.app{max-width:1500px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.top{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px}
+.top h1{font-size:18px;font-weight:700;margin:0;letter-spacing:.01em}
+.top p{margin:0;color:var(--muted);font-size:12.5px}
+.pickers{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center}
+.seg{display:inline-flex;flex-wrap:wrap;gap:0;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:transparent;padding:7px 14px;cursor:pointer;font-weight:500;border-right:1px solid var(--line);min-height:36px}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg)}
+.seg.trade button[aria-pressed="true"]{color:#111;background:var(--tc)}
+.lbl{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-right:8px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:6px 12px;cursor:pointer;min-height:34px;font-weight:500}
+.btn:hover:not(:disabled){border-color:var(--accent)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.btn[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.tools .sep{width:1px;height:22px;background:var(--line);margin:0 2px}
+.tools select{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:6px 8px;min-height:34px}
+.status{font-size:12.5px;color:var(--muted);min-height:18px}
+.hint{font-size:12.5px;color:var(--muted)}
+
+/* ---- the sheet ---- */
+.sheetwrap{overflow-x:auto;border-radius:4px}
+.sheetbox{container-type:inline-size;min-width:1000px}
+.sheet{aspect-ratio:420/297;background:var(--paper);color:var(--ink);font-size:.95cqw;line-height:1.25;
+  padding:1.1cqw;display:grid;grid-template-rows:auto 1fr auto auto;gap:.6cqw;box-shadow:0 1px 2px rgba(0,0,0,.12),0 6px 24px rgba(0,0,0,.14)}
+.sheet h2{margin:0;text-align:center;font-size:1.65cqw;font-weight:700;letter-spacing:.01em;line-height:1.2}
+.sheet .sub{text-align:center;font-size:.78cqw;font-style:italic;color:#444;margin-top:-.1cqw}
+.lower{display:grid;grid-template-columns:1.25fr .8fr 1.35fr;gap:.8cqw;align-items:start;min-width:0}
+.h2s{display:block;font-size:.95cqw;font-weight:500;color:#333;margin-top:.15cqw}
+.th{display:block;font-size:.72cqw;font-weight:500;color:#444;line-height:1.15}
+th .th{font-weight:500}
+.kv{display:grid;grid-template-columns:auto 1fr;align-items:center;border-bottom:.07cqw solid var(--paper-line)}
+.kv>label{padding:.2cqw .45cqw;font-weight:700;border-right:.07cqw solid var(--paper-line);white-space:nowrap}
+.kv>label .th{white-space:nowrap}
+.kv input{height:2.2cqw}
+.notes ta{display:block}
+.frame{display:grid;grid-template-rows:auto 1fr;border:.18cqw solid var(--rule);min-height:0;min-width:0}
+.fhead{display:flex;align-items:center;gap:.8cqw;padding:.25cqw .6cqw;background:var(--tint);border-bottom:.1cqw solid var(--rule);font-weight:700;white-space:nowrap}
+.fhead .grow{flex:1}
+.fhead label{display:flex;align-items:center;gap:.4cqw}
+.sheet input,.sheet textarea{font:inherit;color:var(--ink);background:transparent;border:0;border-bottom:.08cqw dashed #9AA3AD;border-radius:0;padding:.1cqw .2cqw;min-width:0;width:100%}
+.sheet input:focus,.sheet textarea:focus{outline:none;background:#FFF8D6;border-bottom-color:#B58900}
+.fhead input{background:#FFF2CC;border:.08cqw solid #B7A56A;width:9cqw;text-align:center;font-weight:700}
+.fhead input.fin{width:10.5cqw}
+.fhead input.duct{color:var(--blue)}
+.view{position:relative;overflow:hidden;background:#FAFBFC;min-height:0;touch-action:none}
+.view.pan{cursor:grab}.view.pan.dragging{cursor:grabbing}.view.zone{cursor:crosshair}
+.drop{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.8cqw;text-align:center;color:#555;padding:2cqw;
+  border:.15cqw dashed #9AA3AD;margin:1cqw;font-size:1.05cqw}
+.drop.over{background:#EAF2FB;border-color:var(--accent)}
+.drop b{font-size:1.4cqw;color:#222}
+.drop .go{font-size:1cqw;padding:.55cqw 1.4cqw;border:.1cqw solid #222;background:#fff;color:#111;cursor:pointer;border-radius:.3cqw;font-weight:600}
+.stage{position:absolute;left:0;top:0;transform-origin:0 0;--inv:1}
+.stage canvas{display:block;width:100%;height:100%}
+.marks{position:absolute;inset:0;pointer-events:none}
+.mark{position:absolute;border:calc(2px*var(--inv)) solid var(--mc);background:color-mix(in srgb,var(--mc) 14%,transparent)}
+.mark .tag{position:absolute;left:calc(-2px*var(--inv));top:calc(-2px*var(--inv));transform:translateY(-100%);background:var(--mc);color:#fff;font:600 calc(13px*var(--inv))/1.3 var(--sans);
+  padding:0 calc(6px*var(--inv));white-space:nowrap;display:flex;gap:calc(6px*var(--inv));align-items:center;pointer-events:auto}
+.mark .tag .x{cursor:pointer;border:0;background:rgba(0,0,0,.28);color:#fff;font:700 calc(12px*var(--inv))/1 var(--sans);padding:calc(2px*var(--inv)) calc(5px*var(--inv));border-radius:calc(3px*var(--inv))}
+.mark.draft{border-style:dashed}
+.sheet .tag input{width:auto;border:0;background:transparent;color:inherit;padding:0;font:inherit;outline:0;min-width:0}
+.sheet .tag input::placeholder{color:inherit;opacity:.65}
+.sheet .tag input:focus{background:rgba(255,255,255,.28)}
+.tbox{position:absolute;pointer-events:auto;font-family:var(--sans);font-weight:600;line-height:1.25;padding:calc(3px*var(--inv)) calc(6px*var(--inv));background:rgba(255,255,255,.85);border:calc(1px*var(--inv)) dashed currentColor;min-width:3em;white-space:pre-wrap}
+.tbox .tin{outline:none;cursor:text;min-width:3em}
+.tbox .tctl{position:absolute;right:0;top:0;transform:translateY(-100%);display:none;gap:calc(2px*var(--inv))}
+.tbox:hover .tctl,.tbox:focus-within .tctl{display:flex}
+.tbox .tctl button{font:700 calc(11px*var(--inv))/1 var(--sans);padding:calc(3px*var(--inv)) calc(6px*var(--inv));border:0;background:#222;color:#fff;border-radius:calc(3px*var(--inv));cursor:pointer}
+.tools select:disabled{opacity:.45}
+.right{display:flex;flex-direction:column;gap:.7cqw;min-height:0;min-width:0}
+.panel{border:.1cqw solid var(--rule);min-width:0}
+.panel>.ph{background:var(--tint);text-align:center;font-weight:700;padding:.3cqw .5cqw;border-bottom:.1cqw solid var(--rule)}
+table{border-collapse:collapse;width:100%;table-layout:fixed}
+th,td{border:.07cqw solid var(--paper-line);padding:0 .35cqw;height:2.15cqw;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+th{background:var(--tint);text-align:center;font-weight:700;font-size:.85cqw}
+td.c{text-align:center}
+td.fin{font-weight:700}
+td.fin.duct{color:var(--blue)}
+.pct{position:relative;text-align:center}
+.pct i{position:absolute;left:0;top:0;bottom:0;background:var(--bar);z-index:0}
+.pct span{position:relative;z-index:1;font-variant-numeric:tabular-nums}
+.badge{display:inline-block;min-width:2.1cqw;text-align:center;background:var(--mc);color:#fff;font-weight:700;font-size:.85cqw;border-radius:.2cqw;padding:0 .2cqw}
+.zt td{padding:0}
+.zt td input{height:2.05cqw;border:0;padding:0 .3cqw;font-size:.85cqw}
+.pt td{height:3cqw;white-space:normal;line-height:1.15;font-size:.82cqw}
+.pt td.c{white-space:nowrap;padding:0 .1cqw}
+.pt td input[type=text]{font-size:.85cqw}
+.mt td .th{display:inline;margin-left:8px;font-size:11.5px;color:var(--muted);font-weight:400}
+.mt th .th{display:block;font-size:10px;text-transform:none;letter-spacing:0;font-weight:500}
+.mt th{height:44px}
+.zt td input[type=date]{font-size:.72cqw;padding:0}
+.zt td.zc{text-align:center}
+.zt tr.used td.zc .badge{opacity:1}.zt tr:not(.used) td.zc .badge{background:#C9CED4;color:#555}
+.note{font-size:.75cqw;font-style:italic;color:#444;padding:.2cqw .4cqw}
+.notes{display:flex;flex-direction:column;min-height:0}
+.notes textarea{resize:none;border:0;width:100%;padding:.4cqw .6cqw;height:8.4cqw;font-size:.9cqw;line-height:1.35}
+.tb{display:grid;grid-template-columns:2.2fr 1.5fr .8fr .9fr .6fr .5fr .6fr;border:.18cqw solid var(--rule)}
+.tb>div{display:flex;flex-direction:column}
+.tb>div+div{border-left:.1cqw solid var(--rule)}
+.tb .l{background:var(--hdr);font-size:.75cqw;font-weight:700;text-align:center;padding:.15cqw;border-bottom:.1cqw solid var(--rule)}
+.tb .v{font-size:1.05cqw;font-weight:700;text-align:center;padding:.5cqw .4cqw;letter-spacing:.02em;flex:1;display:flex;flex-direction:column;justify-content:center}
+.tb .v .th{font-weight:500}
+.tb .v input{text-align:center;font-weight:700;font-size:1.05cqw}
+.tb .l .th{font-weight:500}
+.sheet[data-trade="duct"]{--tint:var(--duct);--mc:var(--duct-ink)}
+.sheet[data-trade="refrig"]{--tint:var(--ref);--mc:var(--ref-ink)}
+.sheet[data-trade="elec"]{--tint:var(--elec);--mc:var(--elec-ink)}
+.seg.trade{--tc:var(--duct)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:6px;font-size:13px;z-index:20}
+@media (prefers-reduced-motion:no-preference){.btn{transition:border-color .12s}}
+
+.savebar{margin-left:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.savebar .st{font-size:12.5px;color:var(--muted)}
+.savebar .st.warn{color:#B45309;font-weight:600}
+:root{--ok:#2F7D32}.savebar .st.ok{color:var(--ok)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--ok:#7CC47F}.savebar .st.warn{color:#F0B35A}}
+:root[data-theme="dark"]{--ok:#7CC47F}:root[data-theme="dark"] .savebar .st.warn{color:#F0B35A}
+.stack{display:flex;flex-direction:column;gap:12px}
+.stack[hidden],[hidden]{display:none!important}
+.seg.main button{font-weight:600}
+:root{--dblue:#0000FF}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--dblue:#8DB4FF}}
+:root[data-theme="dark"]{--dblue:#8DB4FF}
+.mhead{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
+.mhead label{display:flex;align-items:center;gap:8px;font-weight:500}
+.mhead input[type=number]{width:70px;border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:5px 8px;min-height:34px}
+.mnote{font-size:12.5px;color:var(--muted);max-width:90ch}
+.mwrap{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+.mt{border-collapse:collapse;min-width:1100px;width:100%;table-layout:fixed;font-size:13px}
+.mt th,.mt td{border-bottom:1px solid var(--line);height:30px;padding:0 8px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mt th{position:sticky;top:0;background:var(--surface);font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);height:34px;z-index:2;border-bottom:2px solid var(--line)}
+.mt td.num{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--mono);font-size:12.5px}
+.mt td.ctr{text-align:center;font-family:var(--mono);font-size:12.5px}
+.mt tr.s0 td{background:color-mix(in srgb,var(--accent) 22%,var(--surface));font-weight:700}
+.mt tr.s1 td{background:color-mix(in srgb,var(--accent) 13%,var(--surface));font-weight:700}
+.mt tr.s2 td{background:color-mix(in srgb,var(--accent) 6%,var(--surface));font-weight:600}
+.mt td.ductf{color:var(--dblue);font-weight:700}
+.mt .pctc{position:relative;padding:0}
+.mt .pctc i{position:absolute;left:0;top:0;bottom:0;background:color-mix(in srgb,#5FAE4B 38%,transparent)}
+.mt .pctc input{position:relative;width:100%;height:29px;border:0;background:transparent;text-align:center;font:600 12.5px var(--mono);padding:0 4px}
+.mt .pctc input:focus{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.mt .pctc span{position:relative;display:block;text-align:center;font:700 12.5px var(--mono)}
+.gan{position:relative;padding:0 !important;background-image:repeating-linear-gradient(90deg,transparent 0,transparent calc(100%/15 - 1px),var(--line) calc(100%/15 - 1px),var(--line) calc(100%/15))}
+.gan b{position:absolute;top:8px;height:14px;border-radius:2px;background:color-mix(in srgb,var(--accent) 35%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 70%,transparent)}
+.gan b u{position:absolute;left:0;top:0;bottom:0;background:var(--accent);opacity:.85;border-radius:1px}
+.gan .today{position:absolute;top:0;bottom:0;width:2px;background:#D9534F}
+.mt tr.s0 .gan b,.mt tr.s1 .gan b{top:6px;height:18px}
+</style>
+
+<div class="app">
+  <div class="top">
+    <h1>Plan Sheets</h1>
+    <p>SKY GROUND RESIDENCE 38 (HVAC) 1st FIX · A3 landscape · 6 floors × 3 sheets · EN / ไทย</p>
+  </div>
+
+  <div class="pickers" id="pickers">
+    <div><span class="lbl">Page</span><div class="seg main"><button type="button" id="mBtn" aria-pressed="true">Master Schedule</button></div></div>
+    <div><span class="lbl">Plan sheets · Floor</span><div class="seg" id="floors" role="group" aria-label="Floor"></div></div>
+    <div><span class="lbl">Sheet</span><div class="seg trade" id="trades" role="group" aria-label="Sheet"></div></div>
+    <div class="savebar"><span class="st" id="saveSt" aria-live="polite"></span><button class="btn primary" id="saveBtn" type="button">Save to system</button></div>
+  </div>
+
+  <div id="masterView" class="stack">
+    <div class="mhead">
+      <label>Duct Work weight in summary % / น้ำหนักงานท่อลมในสรุป (%) : <input type="number" id="wDuct" min="0" max="100" step="5" value="50" aria-label="Duct Work weight percent"> %</label>
+      <button class="btn" id="resetPct" type="button">Reset % to 29 Nov values</button>
+      <span class="mnote">Status Date : / วันที่สถานะ : <b>29-Nov-26</b></span>
+    </div>
+    <div class="mnote">Same logic as the Excel Master Schedule. Edit % Comp. on any task row; summary rows are calculated (Duct Work at the weight above, other trades by duration for the rest). The plan sheets read the same % values.</div>
+    <div class="mwrap"><table class="mt" id="mt">
+      <colgroup><col style="width:52px"><col style="width:360px"><col style="width:100px"><col style="width:98px"><col style="width:98px"><col style="width:84px"><col></colgroup>
+      <thead><tr><th>ID<span class="th">ลำดับ</span></th><th>Task Name<span class="th">รายการงาน</span></th><th style="text-align:right">Duration (days)<span class="th">ระยะเวลา (วัน)</span></th><th>Start<span class="th">เริ่ม</span></th><th>Finish<span class="th">เสร็จ</span></th><th style="text-align:center">% Comp.<span class="th">คืบหน้า</span></th><th>5 Oct 2026 → 17 Jan 2027 (weekly)</th></tr></thead>
+      <tbody id="mbody"></tbody></table></div>
+  </div>
+
+  <div id="planView" class="stack" hidden>
+  <div class="tools" role="toolbar" aria-label="Drawing tools">
+    <button class="btn primary" id="attach" type="button">Attach PDF / image</button>
+    <input id="file" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" hidden>
+    <select id="page" aria-label="PDF page" hidden></select>
+    <span class="sep"></span>
+    <button class="btn" id="tPan" type="button" aria-pressed="true" disabled>Pan / zoom</button>
+    <button class="btn" id="tZone" type="button" aria-pressed="false" disabled>Draw zone</button>
+    <button class="btn" id="tHl" type="button" aria-pressed="false" disabled>Highlight</button>
+    <button class="btn" id="tTx" type="button" aria-pressed="false" disabled>Text</button>
+    <select id="hlColor" aria-label="Highlight and text colour" disabled><option value="#FFC400">Yellow</option><option value="#E53935">Red</option><option value="#43A047">Green</option><option value="#1E88E5">Blue</option></select>
+    <span class="sep"></span>
+    <button class="btn" id="zout" type="button" aria-label="Zoom out" disabled>−</button>
+    <button class="btn" id="zfit" type="button" disabled>Fit</button>
+    <button class="btn" id="zin" type="button" aria-label="Zoom in" disabled>+</button>
+    <span class="sep"></span>
+    <button class="btn" id="clearZ" type="button" disabled>Clear all marks</button>
+    <button class="btn" id="remove" type="button" disabled>Remove drawing</button>
+    <button class="btn" id="dl" type="button" disabled hidden>Download marked drawing (PNG)</button>
+  </div>
+  <div class="status" id="status" aria-live="polite"></div>
+
+  <div class="sheetwrap">
+    <div class="sheetbox">
+      <div class="sheet" id="sheet" data-trade="duct">
+        <h2><span id="title"></span><span class="h2s" id="titleTh"></span></h2>
+        <div class="frame">
+          <div class="fhead">
+            <span id="fhtitle"></span><span class="grow"></span>
+            <label>Scale : / มาตราส่วน : <input id="scale" type="text" aria-label="Scale" style="width:7cqw"></label>
+            <label>Finish : / วันเสร็จ : <input id="finish" class="fin" type="date" aria-label="Finish date"></label>
+          </div>
+          <div class="view pan" id="view">
+            <div class="drop" id="drop"><b>Attach drawing here</b><span>Drop a PDF or image, or choose a file.<br>Landscape drawings fit best.</span><button class="go" id="dropBtn" type="button">Choose file</button></div>
+            <div class="stage" id="stage" hidden><canvas id="cv"></canvas><div class="marks" id="marks"></div></div>
+          </div>
+        </div>
+        <div class="lower">
+          <div class="panel">
+            <div class="ph" id="phead"></div>
+            <table class="pt"><colgroup><col style="width:25%"><col style="width:18%"><col style="width:18%"><col style="width:16%"><col style="width:23%"></colgroup>
+              <thead><tr><th>Area<span class="th">พื้นที่</span></th><th>Start<span class="th">เริ่ม</span></th><th>Finish<span class="th">เสร็จ</span></th><th>% Comp.<span class="th">คืบหน้า</span></th><th>Remark<span class="th">หมายเหตุ</span></th></tr></thead>
+              <tbody id="prog"></tbody></table>
+            <div class="note">Start / Finish / % Comp. are linked to the Master Schedule sheet. / วันเริ่ม / วันเสร็จ / % ความคืบหน้า เชื่อมโยงกับชีต Master Schedule</div>
+          </div>
+          <div class="panel notes">
+            <div class="ph">PLAN NOTES / หมายเหตุแผนงาน</div>
+            <div class="kv"><label>Contractor<span class="th">ผู้รับเหมา</span></label><input id="contractor" type="text" aria-label="Contractor"></div>
+            <div class="kv"><label>No. of workers<span class="th">จำนวนคนงาน</span></label><input id="workers" type="text" inputmode="numeric" aria-label="No. of workers"></div>
+            <div class="kv" style="grid-template-columns:1fr;border-bottom:0"><label style="border-right:0">Notes / หมายเหตุ</label></div>
+            <textarea id="notes" aria-label="Notes"></textarea>
+          </div>
+          <div class="panel">
+            <div class="ph">ZONE PLAN (set the plan by zone) / แผนงานตามโซน (กำหนดแผนตามโซน)</div>
+            <table class="zt"><colgroup><col style="width:8%"><col style="width:22%"><col style="width:17%"><col style="width:17%"><col style="width:16%"><col style="width:20%"></colgroup>
+              <thead><tr><th>Zone<span class="th">โซน</span></th><th>Zone / Room<span class="th">โซน / ห้อง</span></th><th>Plan Start<span class="th">แผนเริ่ม</span></th><th>Plan Finish<span class="th">แผนเสร็จ</span></th><th>Team<span class="th">ทีมงาน</span></th><th>Remark<span class="th">หมายเหตุ</span></th></tr></thead>
+              <tbody id="zones"></tbody></table>
+          </div>
+        </div>
+        <div class="tb">
+          <div><div class="l">Drawing Title<span class="th">ชื่อแบบ</span></div><div class="v" id="tbTitle"></div></div>
+          <div><div class="l">Project<span class="th">โครงการ</span></div><div class="v">SKY GROUND RESIDENCE 38<span class="th">สกายกราวด์ เรสซิเดนซ์ 38</span></div></div>
+          <div><div class="l">Dwg No<span class="th">เลขที่แบบ</span></div><div class="v"><input id="dwg" type="text" aria-label="Drawing number"></div></div>
+          <div><div class="l">Scale<span class="th">มาตราส่วน</span></div><div class="v">NTS<span class="th">(ไม่เป็นไปตามมาตราส่วน)</span></div></div>
+          <div><div class="l">Unit<span class="th">หน่วย</span></div><div class="v">mm<span class="th">มม.</span></div></div>
+          <div><div class="l">Rev<span class="th">แก้ไข</span></div><div class="v"><input id="rev" type="text" aria-label="Revision"></div></div>
+          <div><div class="l">Sheet<span class="th">แผ่นที่</span></div><div class="v" id="tbSheet"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="hint">Press Save to store plans, % values and drawings in the system. Unsaved edits stay in this browser until saved. Zones are numbered Z1–Z6 and match the Zone Plan rows.</div>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+const ROWS = [{"id":"0","n":"SKY GROUND RESIDENCE 38 (HVAC)","th":"","s":"2026-10-05","f":"2027-01-09","p":null},{"id":"1","n":"Floor 1 – Common Area","th":"ชั้น 1 – พื้นที่ส่วนกลาง","s":"2026-10-05","f":"2026-12-07","p":null},{"id":"1.1","n":"Equipment (ERV / FCU / Split Type)","th":"อุปกรณ์ (ERV / FCU / แอร์แยกส่วน)","s":"2026-10-05","f":"2026-11-05","p":0.7},{"id":"1.2","n":"Refrigerant Pipe & Insulation","th":"ท่อน้ำยาแอร์และฉนวนหุ้มท่อ","s":"2026-10-12","f":"2026-11-17","p":0.5},{"id":"1.3","n":"Condensate Drain Pipe","th":"ท่อน้ำทิ้งแอร์","s":"2026-10-21","f":"2026-11-27","p":0.6},{"id":"1.4","n":"Duct Work","th":"งานท่อลม","s":"2026-10-27","f":"2026-12-07","p":0.47},{"id":"1.5","n":"Electrical Work (Power & Control)","th":"งานไฟฟ้า (กำลังและควบคุม)","s":"2026-10-12","f":"2026-11-17","p":0.75},{"id":"2","n":"Floor 2 – Owner 1","th":"ชั้น 2 – เจ้าของห้อง 1","s":"2026-10-05","f":"2026-12-07","p":null},{"id":"2.1","n":"Equipment (ERV / FCU / Split Type)","th":"อุปกรณ์ (ERV / FCU / แอร์แยกส่วน)","s":"2026-10-05","f":"2026-11-05","p":0.7},{"id":"2.2","n":"Refrigerant Pipe & Insulation","th":"ท่อน้ำยาแอร์และฉนวนหุ้มท่อ","s":"2026-10-12","f":"2026-11-17","p":0.75},{"id":"2.3","n":"Condensate Drain Pipe","th":"ท่อน้ำทิ้งแอร์","s":"2026-10-21","f":"2026-11-27","p":0.6},{"id":"2.4","n":"Duct Work","th":"งานท่อลม","s":"2026-10-27","f":"2026-12-07","p":0.47},{"id":"2.5","n":"Electrical Work (Power & Control)","th":"งานไฟฟ้า (กำลังและควบคุม)","s":"2026-10-12","f":"2026-11-17","p":0.75},{"id":"3","n":"Floor 3","th":"ชั้น 3","s":"2026-10-05","f":"2026-12-18","p":null},{"id":"4","n":"Left Side – Owner 2","th":"ฝั่งซ้าย – เจ้าของห้อง 2","s":"2026-10-05","f":"2026-12-14","p":null},{"id":"4.1","n":"Equipment (ERV / FCU / Split Type)","th":"อุปกรณ์ (ERV / FCU / แอร์แยกส่วน)","s":"2026-10-05","f":"2026-11-12","p":0.7},{"id":"4.2","n":"Refrigerant Pipe & Insulation","th":"ท่อน้ำยาแอร์และฉนวนหุ้มท่อ","s":"2026-10-13","f":"2026-11-27","p":0.75},{"id":"4.3","n":"Condensate Drain Pipe","th":"ท่อน้ำทิ้งแอร์","s":"2026-10-24","f":"2026-12-09","p":0.6},{"id":"4.4","n":"Duct Work","th":"งานท่อลม","s":"2026-10-31","f":"2026-12-14","p":0.2},{"id":"4.5","n":"Electrical Work (Power & Control)","th":"งานไฟฟ้า (กำลังและควบคุม)","s":"2026-10-13","f":"2026-11-27","p":0.75},{"id":"5","n":"Right Side – Owner 3","th":"ฝั่งขวา – เจ้าของห้อง 3","s":"2026-10-12","f":"2026-12-18","p":null},{"id":"5.1","n":"Equipment (ERV / FCU / Split Type)","th":"อุปกรณ์ (ERV / FCU / แอร์แยกส่วน)","s":"2026-10-12","f":"2026-11-19","p":0.7},{"id":"5.2","n":"Refrigerant Pipe & Insulation","th":"ท่อน้ำยาแอร์และฉนวนหุ้มท่อ","s":"2026-10-20","f":"2026-12-04","p":0.75},{"id":"5.3","n":"Condensate Drain Pipe","th":"ท่อน้ำทิ้งแอร์","s":"2026-10-31","f":"2026-12-16","p":0.6},{"id":"5.4","n":"Duct Work","th":"งานท่อลม","s":"2026-11-07","f":"2026-12-18","p":0.3},{"id":"5.5","n":"Electrical Work (Power & Control)","th":"งานไฟฟ้า (กำลังและควบคุม)","s":"2026-10-20","f":"2026-12-04","p":0.45},{"id":"6","n":"Floor 4","th":"ชั้น 4","s":"2026-10-05","f":"2026-12-28","p":null},{"id":"7","n":"Left Side – Owner 2","th":"ฝั่งซ้าย – เจ้าของห้อง 2","s":"2026-10-05","f":"2026-12-18","p":null},{"id":"7.1","n":"Equipment (ERV / FCU / Split Type)","th":"อุปกรณ์ (ERV / FCU / แอร์แยกส่วน)","s":"2026-10-05","f":"2026-11-14","p":0.7},{"id":"7.2","n":"Refrigerant Pipe & Insulation","th":"ท่อน้ำยาแอร์และฉนวนหุ้มท่อ","s":"2026-10-13","f":"2026-12-02","p":0.75},{"id":"7.3","n":"Condensate Drain Pipe","th":"ท่อน้ำทิ้งแอร์","s":"2026-10-26","f":"2026-12-15","p":0.6},{"id":"7.4","n":"Duct Work","th":"งานท่อลม","s":"2026-11-04","f":"2026-12-18","p":0.3},{"id":"7.5","n":"Electrical Work (Power & Control)","th":"งานไฟฟ้า (กำลังและควบคุม)","s":"2026-10-13","f":"2026-12-02","p":0.75},{"id":"8","n":"Right Side – Owner 3","th":"ฝั่งขวา – เจ้าของห้อง 3","s":"2026-10-12","f":"2026-12-28","p":null},{"id":"8.1","n":"Equipment (ERV / FCU / Split Type)","th":"อุปกรณ์ (ERV / FCU / แอร์แยกส่วน)","s":"2026-10-12","f":"2026-11-26","p":0.7},{"id":"8.2","n":"Refrigerant Pipe & Insulation","th":"ท่อน้ำยาแอร์และฉนวนหุ้มท่อ","s":"2026-10-21","f":"2026-12-14","p":0.75},{"id":"8.3","n":"Condensate Drain Pipe","th":"ท่อน้ำทิ้งแอร์","s":"2026-11-04","f":"2026-12-28","p":0.6},{"id":"8.4","n":"Duct Work","th":"งานท่อลม","s":"2026-11-13","f":"2026-12-22","p":0.06},{"id":"8.5","n":"Electrical Work (Power & Control)","th":"งานไฟฟ้า (กำลังและควบคุม)","s":"2026-10-21","f":"2026-12-14","p":0.45},{"id":"9","n":"Floor 5","th":"ชั้น 5","s":"2026-10-12","f":"2027-01-04","p":null},{"id":"10","n":"Left Side – Owner 4","th":"ฝั่งซ้าย – เจ้าของห้อง 4","s":"2026-10-12","f":"2026-12-22","p":null},{"id":"10.1","n":"Equipment (ERV / FCU / Split Type)","th":"อุปกรณ์ (ERV / FCU / แอร์แยกส่วน)","s":"2026-10-12","f":"2026-11-19","p":0.55},{"id":"10.2","n":"Refrigerant Pipe & Insulation","th":"ท่อน้ำยาแอร์และฉนวนหุ้มท่อ","s":"2026-10-20","f":"2026-12-05","p":0.5},{"id":"10.3","n":"Condensate Drain Pipe","th":"ท่อน้ำทิ้งแอร์","s":"2026-10-31","f":"2026-12-18","p":0.6},{"id":"10.4","n":"Duct Work","th":"งานท่อลม","s":"2026-11-09","f":"2026-12-22","p":0},{"id":"10.5","n":"Electrical Work (Power & Control)","th":"งานไฟฟ้า (กำลังและควบคุม)","s":"2026-10-20","f":"2026-12-05","p":0.75},{"id":"11","n":"Right Side – Owner 5","th":"ฝั่งขวา – เจ้าของห้อง 5","s":"2026-10-19","f":"2027-01-04","p":null},{"id":"11.1","n":"Equipment (ERV / FCU / Split Type)","th":"อุปกรณ์ (ERV / FCU / แอร์แยกส่วน)","s":"2026-10-19","f":"2026-12-03","p":0.7},{"id":"11.2","n":"Refrigerant Pipe & Insulation","th":"ท่อน้ำยาแอร์และฉนวนหุ้มท่อ","s":"2026-10-28","f":"2026-12-21","p":0.5},{"id":"11.3","n":"Condensate Drain Pipe","th":"ท่อน้ำทิ้งแอร์","s":"2026-11-11","f":"2027-01-04","p":0.6},{"id":"11.4","n":"Duct Work","th":"งานท่อลม","s":"2026-11-20","f":"2026-12-26","p":0},{"id":"11.5","n":"Electrical Work (Power & Control)","th":"งานไฟฟ้า (กำลังและควบคุม)","s":"2026-10-28","f":"2026-12-21","p":0.45},{"id":"12","n":"Floor 6","th":"ชั้น 6","s":"2026-10-12","f":"2027-01-09","p":null},{"id":"13","n":"Left Side – Owner 4","th":"ฝั่งซ้าย – เจ้าของห้อง 4","s":"2026-10-12","f":"2026-12-26","p":null},{"id":"13.1","n":"Equipment (ERV / FCU / Split Type)","th":"อุปกรณ์ (ERV / FCU / แอร์แยกส่วน)","s":"2026-10-12","f":"2026-11-19","p":0},{"id":"13.2","n":"Refrigerant Pipe & Insulation","th":"ท่อน้ำยาแอร์และฉนวนหุ้มท่อ","s":"2026-10-20","f":"2026-12-05","p":0.17},{"id":"13.3","n":"Condensate Drain Pipe","th":"ท่อน้ำทิ้งแอร์","s":"2026-10-31","f":"2026-12-18","p":0.12},{"id":"13.4","n":"Duct Work","th":"งานท่อลม","s":"2026-11-09","f":"2026-12-26","p":0},{"id":"14","n":"Right Side – Owner 5","th":"ฝั่งขวา – เจ้าของห้อง 5","s":"2026-10-19","f":"2027-01-09","p":null},{"id":"14.1","n":"Equipment (ERV / FCU / Split Type)","th":"อุปกรณ์ (ERV / FCU / แอร์แยกส่วน)","s":"2026-10-19","f":"2026-12-05","p":0.2},{"id":"14.2","n":"Refrigerant Pipe & Insulation","th":"ท่อน้ำยาแอร์และฉนวนหุ้มท่อ","s":"2026-10-28","f":"2026-12-25","p":0.17},{"id":"14.3","n":"Condensate Drain Pipe","th":"ท่อน้ำทิ้งแอร์","s":"2026-11-12","f":"2027-01-09","p":0.08},{"id":"14.4","n":"Duct Work","th":"งานท่อลม","s":"2026-11-23","f":"2026-12-29","p":0}];
+const SHEETS = {"f1-duct": {"t": ["AIR CONDITION DUCTING SYSTEM 1st. FLOOR PLAN", "ระบบท่อลมปรับอากาศ แผนผังชั้นที่ 1"], "dwg": "AC-101", "sh": "1 / 3"}, "f1-refrig": {"t": ["AIR CONDITION PIPING SYSTEM 1st. FLOOR PLAN", "ระบบท่อน้ำยาปรับอากาศ แผนผังชั้นที่ 1"], "dwg": "AC-201", "sh": "2 / 3"}, "f1-elec": {"t": ["ELECTRICAL AND CONTROL SYSTEM 1st. FLOOR PLAN", "ระบบไฟฟ้าและระบบควบคุม แผนผังชั้นที่ 1"], "dwg": "AC-301", "sh": "3 / 3"}, "f2-duct": {"t": ["AIR CONDITION DUCTING SYSTEM 2nd. FLOOR PLAN", "ระบบท่อลมปรับอากาศ แผนผังชั้นที่ 2"], "dwg": "AC-102", "sh": "1 / 3"}, "f2-refrig": {"t": ["AIR CONDITION PIPING SYSTEM 2nd. FLOOR PLAN", "ระบบท่อน้ำยาปรับอากาศ แผนผังชั้นที่ 2"], "dwg": "AC-202", "sh": "2 / 3"}, "f2-elec": {"t": ["ELECTRICAL AND CONTROL SYSTEM 2nd. FLOOR PLAN", "ระบบไฟฟ้าและระบบควบคุม แผนผังชั้นที่ 2"], "dwg": "AC-302", "sh": "3 / 3"}, "f3-duct": {"t": ["AIR CONDITION DUCTING SYSTEM 3rd. FLOOR PLAN", "ระบบท่อลมปรับอากาศ แผนผังชั้นที่ 3"], "dwg": "AC-103", "sh": "1 / 3"}, "f3-refrig": {"t": ["AIR CONDITION PIPING SYSTEM 3rd. FLOOR PLAN", "ระบบท่อน้ำยาปรับอากาศ แผนผังชั้นที่ 3"], "dwg": "AC-203", "sh": "2 / 3"}, "f3-elec": {"t": ["ELECTRICAL AND CONTROL SYSTEM 3rd. FLOOR PLAN", "ระบบไฟฟ้าและระบบควบคุม แผนผังชั้นที่ 3"], "dwg": "AC-303", "sh": "3 / 3"}, "f4-duct": {"t": ["AIR CONDITION DUCTING SYSTEM 4th. FLOOR PLAN", "ระบบท่อลมปรับอากาศ แผนผังชั้นที่ 4"], "dwg": "AC-104", "sh": "1 / 3"}, "f4-refrig": {"t": ["AIR CONDITION PIPING SYSTEM 4th. FLOOR PLAN", "ระบบท่อน้ำยาปรับอากาศ แผนผังชั้นที่ 4"], "dwg": "AC-204", "sh": "2 / 3"}, "f4-elec": {"t": ["ELECTRICAL AND CONTROL SYSTEM 4th. FLOOR PLAN", "ระบบไฟฟ้าและระบบควบคุม แผนผังชั้นที่ 4"], "dwg": "AC-304", "sh": "3 / 3"}, "f5-duct": {"t": ["AIR CONDITION DUCTING SYSTEM 5th. FLOOR PLAN", "ระบบท่อลมปรับอากาศ แผนผังชั้นที่ 5"], "dwg": "AC-105", "sh": "1 / 3"}, "f5-refrig": {"t": ["AIR CONDITION PIPING SYSTEM 5th. FLOOR PLAN", "ระบบท่อน้ำยาปรับอากาศ แผนผังชั้นที่ 5"], "dwg": "AC-205", "sh": "2 / 3"}, "f5-elec": {"t": ["ELECTRICAL AND CONTROL SYSTEM 5th. FLOOR PLAN", "ระบบไฟฟ้าและระบบควบคุม แผนผังชั้นที่ 5"], "dwg": "AC-305", "sh": "3 / 3"}, "f6-duct": {"t": ["AIR CONDITION DUCTING SYSTEM 6th. FLOOR PLAN", "ระบบท่อลมปรับอากาศ แผนผังชั้นที่ 6"], "dwg": "AC-106", "sh": "1 / 3"}, "f6-refrig": {"t": ["AIR CONDITION PIPING SYSTEM 6th. FLOOR PLAN", "ระบบท่อน้ำยาปรับอากาศ แผนผังชั้นที่ 6"], "dwg": "AC-206", "sh": "2 / 3"}, "f6-elec": {"t": ["ELECTRICAL AND CONTROL SYSTEM 6th. FLOOR PLAN", "ระบบไฟฟ้าและระบบควบคุม แผนผังชั้นที่ 6"], "dwg": "AC-306", "sh": "3 / 3"}};
+const IMGS = {"f1-duct": {"id": "e9b6b67e1d9de399626ba1f15774470f", "name": "drawing-1.jpeg", "type": "image/jpeg", "url": "drawings/drawing-1.jpeg"}, "f1-refrig": {"id": "8da1885f141a2089139f3b0a6bf79889", "name": "drawing-2.jpeg", "type": "image/jpeg", "url": "drawings/drawing-2.jpeg"}, "f1-elec": {"id": "dcd7c288feb89dc6c5f064859a749554", "name": "drawing-3.jpeg", "type": "image/jpeg", "url": "drawings/drawing-3.jpeg"}, "f2-duct": {"id": "e8ef1412f728ee63f691441f4c0a9d3a", "name": "drawing-4.jpeg", "type": "image/jpeg", "url": "drawings/drawing-4.jpeg"}, "f2-refrig": {"id": "1f6075fa0ba919f716eaab0582461f7c", "name": "drawing-5.jpeg", "type": "image/jpeg", "url": "drawings/drawing-5.jpeg"}, "f2-elec": {"id": "c6d75dfff907540e06758582503d1d84", "name": "drawing-6.jpeg", "type": "image/jpeg", "url": "drawings/drawing-6.jpeg"}, "f3-duct": {"id": "02ba0c19f68a831d26fb50525cd3c6ff", "name": "drawing-7.jpeg", "type": "image/jpeg", "url": "drawings/drawing-7.jpeg"}, "f3-refrig": {"id": "1f6075fa0ba919f716eaab0582461f7c", "name": "drawing-5.jpeg", "type": "image/jpeg", "url": "drawings/drawing-5.jpeg"}, "f4-duct": {"id": "ffff57983a3dbb6aed94f22f5639369d", "name": "drawing-8.jpeg", "type": "image/jpeg", "url": "drawings/drawing-8.jpeg"}, "f4-refrig": {"id": "1f6075fa0ba919f716eaab0582461f7c", "name": "drawing-5.jpeg", "type": "image/jpeg", "url": "drawings/drawing-5.jpeg"}, "f5-duct": {"id": "7b59f55b701d8d3a08322b0ab88d554f", "name": "drawing-9.jpeg", "type": "image/jpeg", "url": "drawings/drawing-9.jpeg"}, "f5-refrig": {"id": "2142719d5093d99c70065e7e6156a5c4", "name": "drawing-10.jpeg", "type": "image/jpeg", "url": "drawings/drawing-10.jpeg"}, "f6-refrig": {"id": "00e3863e56c592ccf32781a2bf94af27", "name": "drawing-11.jpeg", "type": "image/jpeg", "url": "drawings/drawing-11.jpeg"}};
+const OFF = {duct:'4',refrig:'2',elec:'5'};
+const byId = Object.fromEntries(ROWS.map(r=>[r.id,r]));
+const PARENT = {'1':'0','2':'0','3':'0','6':'0','9':'0','12':'0','4':'3','5':'3','7':'6','8':'6','10':'9','11':'9','13':'12','14':'12'};
+const KIDS = {}; ROWS.forEach(r=>{ const p = r.id.includes('.') ? r.id.split('.')[0] : PARENT[r.id]; if(p!==undefined) (KIDS[p]=KIDS[p]||[]).push(r.id); });
+const LEVEL = id => id==='0'?0 : (!id.includes('.') ? (['1','2','3','6','9','12'].includes(id)?1:2) : (['1','2'].includes(id.split('.')[0])?2:3));
+const leavesOf = id => !id.includes('.') ? (KIDS[id]||[]).flatMap(leavesOf) : [id];
+/* % overrides: editing % anywhere changes it everywhere */
+let PCT = ls_get('sg38:pct')||{}, WD = (ls_get('sg38:w')??50);
+function ls_get(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } }
+const leafPct = id => (PCT[id]!==undefined?PCT[id]:byId[id].p);
+function days(s,f){ let n=0; const a=Date.UTC(...s.split('-').map((v,i)=>i===1?v-1:+v)), b=Date.UTC(...f.split('-').map((v,i)=>i===1?v-1:+v)); for(let t=a;t<=b;t+=864e5) if(new Date(t).getUTCDay()!==0) n++; return n; }
+function summaryPct(id){
+  const L=leavesOf(id), D=L.filter(x=>x.endsWith('.4')), O=L.filter(x=>!x.endsWith('.4'));
+  const wavg=g=>{ const w=g.reduce((a,x)=>a+days(byId[x].s,byId[x].f),0); return g.length? g.reduce((a,x)=>a+days(byId[x].s,byId[x].f)*leafPct(x),0)/w : null; };
+  const d=wavg(D), o=wavg(O), w=WD/100;
+  return d===null?o : o===null?d : w*d+(1-w)*o;
+}
+function spanOf(id){ if(id.includes('.')) return [byId[id].s,byId[id].f]; const L=leavesOf(id).map(x=>byId[x]); return [L.map(x=>x.s).sort()[0], L.map(x=>x.f).sort().slice(-1)[0]]; }
+const DATA = new Proxy({}, {get:(_,aid)=>Object.fromEntries(Object.entries(OFF).map(([t,o])=>{ const id=aid+'.'+o; return [t, byId[id]?[byId[id].s,byId[id].f,leafPct(id),id]:null]; }))});
+const FLOORS = [
+  {n:1, areas:[['Common Area','1']]},
+  {n:2, areas:[['Owner 1','2']]},
+  {n:3, areas:[['Left Side – Owner 2','4'],['Right Side – Owner 3','5']]},
+  {n:4, areas:[['Left Side – Owner 2','7'],['Right Side – Owner 3','8']]},
+  {n:5, areas:[['Left Side – Owner 4','10'],['Right Side – Owner 5','11']]},
+  {n:6, areas:[['Left Side – Owner 4','13'],['Right Side – Owner 5','14']]}
+];
+const TRADES = {
+  duct:{name:'DUCT WORK', frame:'Duct Work', th:'งานท่อลม', prog:'ท่อลม', tint:'var(--duct)'},
+  refrig:{name:'REFRIGERANT PIPE & INSULATION', frame:'Refrigerant Pipe', th:'ท่อน้ำยาแอร์', prog:'ท่อน้ำยาแอร์และฉนวนหุ้มท่อ', tint:'var(--ref)'},
+  elec:{name:'ELECTRICAL WORK (POWER & CONTROL)', frame:'Electrical Work', th:'งานไฟฟ้า', prog:'ไฟฟ้า (กำลังและควบคุม)', tint:'var(--elec)'}
+};
+const TSHORT = {duct:'Duct Work',refrig:'Refrigerant',elec:'Electrical'};
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fmt = iso => { if(!iso) return ''; const [y,m,d]=iso.split('-').map(Number); return `${String(d).padStart(2,'0')}-${MON[m-1]}-${String(y%100).padStart(2,'0')}`; };
+const $ = id => document.getElementById(id);
+
+/* ---------- storage (per-viewer, wrapped) ---------- */
+const ls = {
+  get(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } },
+  set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+};
+const mem = new Map();
+const idb = {
+  db:null,
+  open(){
+    if(this.db) return this.db;
+    this.db = new Promise((res,rej)=>{
+      try{
+        const r = indexedDB.open('sg38-plan-sheets',1);
+        r.onupgradeneeded = ()=> r.result.createObjectStore('files');
+        r.onsuccess = ()=> res(r.result); r.onerror = ()=> rej(r.error);
+      }catch(e){ rej(e); }
+    });
+    return this.db;
+  },
+  async get(k){ try{ const db=await this.open(); return await new Promise((res,rej)=>{ const q=db.transaction('files').objectStore('files').get(k); q.onsuccess=()=>res(q.result||null); q.onerror=()=>rej(q.error); }); }catch(e){ return mem.get(k)||null; } },
+  async put(k,v){ try{ const db=await this.open(); await new Promise((res,rej)=>{ const q=db.transaction('files','readwrite').objectStore('files').put(v,k); q.onsuccess=()=>res(); q.onerror=()=>rej(q.error); }); }catch(e){ mem.set(k,v); } },
+  async del(k){ mem.delete(k); try{ const db=await this.open(); await new Promise((res,rej)=>{ const q=db.transaction('files','readwrite').objectStore('files').delete(k); q.onsuccess=()=>res(); q.onerror=()=>rej(q.error); }); }catch(e){} }
+};
+
+/* ---------- system save (db + assets) ---------- */
+let DB=null, ASSETS=null, lastSaved=ls.get('sg38:lastSaved')||null;
+const dirty = new Set(ls.get('sg38:dirty')||[]);
+function persistDirty(){ ls.set('sg38:dirty',[...dirty]); }
+function markDirty(k){ dirty.add(k); persistDirty(); saveUI(); }
+function saveUI(){
+  const st=$('saveSt'), b=$('saveBtn'); if(!st) return;
+  st.className='st';
+  if(!DB){ b.disabled=true; st.textContent='Edits are saved in this browser (local).'; return; }
+  b.disabled=false;
+  if(dirty.size){ st.classList.add('warn'); st.textContent=`Unsaved changes (${dirty.size} ${dirty.size>1?'items':'item'})`; b.textContent='Save to system'; }
+  else{ st.classList.add('ok'); st.textContent='All changes saved'+(lastSaved?' · '+lastSaved:''); b.textContent='Saved'; }
+}
+const dbReady = (async()=>{
+  try{ if(window.claude&&claude.use){ DB=await claude.use('db'); ASSETS=await claude.use('assets'); DL=await claude.use('downloads'); $('dl').hidden=!DL; } }catch(e){ DB=null; }
+  saveUI();
+})();
+const stamp = ()=>{ const d=new Date(); return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'})+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}); };
+async function saveSheet(k){
+  if(S && k===key()){ clearTimeout(saveT); ls.set('sg38:'+k,S); }
+  const st=Object.assign(blank(), ls.get('sg38:'+k)||{});
+  const rec=await idb.get('sg38:'+k);
+  if(st.removed){
+    if(st.file&&st.file.id&&ASSETS){ try{ await ASSETS.delete(st.file.id); }catch(e){} }
+    st.file=null; st.removed=false;
+  } else if(rec&&rec.pending){
+    if(!ASSETS) throw new Error('Only editors can upload drawings to the system.');
+    const up=await ASSETS.upload(rec.blob,{type:rec.type||'application/pdf'});
+    const old=st.file&&st.file.id;
+    st.file={id:up.id,name:rec.name||'drawing',type:rec.type||''};
+    await idb.put('sg38:'+k,{blob:rec.blob,type:rec.type,name:rec.name,assetId:up.id,pending:false});
+    if(old&&old!==up.id){ try{ await ASSETS.delete(old); }catch(e){} }
+  }
+  await DB.doc('sheets/'+k).set(Object.assign({},st,{savedAt:new Date().toISOString()}));
+  ls.set('sg38:'+k,st); if(S&&k===key()) S=st;
+}
+async function saveAll(){
+  if(!DB||!dirty.size) return;
+  const st=$('saveSt'); st.className='st'; st.textContent='Saving…'; $('saveBtn').disabled=true;
+  try{
+    for(const k of [...dirty]){
+      if(k==='master') await DB.doc('plan/master').set({pct:PCT,weight:WD,savedAt:new Date().toISOString()});
+      else await saveSheet(k);
+      dirty.delete(k); persistDirty();
+    }
+    lastSaved=stamp(); ls.set('sg38:lastSaved',lastSaved); toast('Saved to system.');
+    if(!$('planView').hidden) loadDrawing(token);
+  }catch(e){ toast(e&&e.message&&!e.code?e.message:'Could not save. Check your access and try again.'); }
+  saveUI();
+}
+$('saveBtn').onclick=saveAll;
+async function cloudMaster(){
+  await dbReady; if(!DB||dirty.has('master')) return false;
+  try{ const s=await DB.doc('plan/master').get(); if(s.exists){ const d=s.data(); PCT=d.pct||{}; WD=d.weight??50; ls.set('sg38:pct',PCT); ls.set('sg38:w',WD); $('wDuct').value=WD; return true; } }catch(e){}
+  return false;
+}
+
+/* ---------- state ---------- */
+let floor = 1, trade = 'duct', S = null, token = 0;
+const key = () => `f${floor}-${trade}`;
+const blank = () => ({scale:'', finish:'', notes:'', contractor:'', workers:'', pr:[], dwg:'', rev:'0', page:1, marks:[], zones:Array.from({length:6},()=>({name:'',start:'',finish:'',team:'',remark:''}))});
+function normS(){ const Z=Array.isArray(S.zones)?S.zones:[]; S.zones=Array.from({length:6},(_,i)=>Object.assign({name:'',start:'',finish:'',team:'',remark:''},Z[i]||{})); S.marks=(S.marks||[]).filter(m=>(m.k&&m.k!=='zone')||m.z<6); if(!Array.isArray(S.pr)) S.pr=[]; if(S.file===undefined&&IMGS[key()]) S.file=IMGS[key()]; }
+let saveT=0;
+function save(){ const k=key(); markDirty(k); clearTimeout(saveT); saveT=setTimeout(()=>ls.set('sg38:'+k,S),250); }
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(()=>t.hidden=true,2600); }
+
+/* ---------- pickers ---------- */
+FLOORS.forEach(f=>{ const b=document.createElement('button'); b.type='button'; b.textContent=`Floor ${f.n}`; b.dataset.f=f.n; b.onclick=()=>go(f.n,trade); $('floors').append(b); });
+Object.keys(TRADES).forEach(t=>{ const b=document.createElement('button'); b.type='button'; b.textContent=TSHORT[t]; b.dataset.t=t; b.style.setProperty('--tc',TRADES[t].tint); b.onclick=()=>go(floor,t); $('trades').append(b); });
+function go(f,t){ location.hash = `f${f}-${t}`; }
+function fromHash(){
+  const m = /^#f([1-6])-(duct|refrig|elec)$/.exec(location.hash);
+  if(!m){ showMaster(); return; }
+  open_(+m[1],m[2]);
+}
+$('mBtn').onclick=()=>{ location.hash='master'; if(!/^#master$/.test(location.hash)) showMaster(); };
+function showMaster(){
+  ++token; $('masterView').hidden=false; $('planView').hidden=true; $('mBtn').setAttribute('aria-pressed',true);
+  document.querySelectorAll('#floors button,#trades button').forEach(b=>b.setAttribute('aria-pressed',false));
+  renderMaster();
+}
+function showPlan(){ $('masterView').hidden=true; $('planView').hidden=false; $('mBtn').setAttribute('aria-pressed',false); }
+function setPct(id,v){ markDirty('master'); PCT[id]=Math.round(v*1000)/1000; try{ localStorage.setItem('sg38:pct',JSON.stringify(PCT)); }catch(e){} }
+
+/* ---------- Master Schedule page ---------- */
+const G0=Date.UTC(2026,9,5), G1=Date.UTC(2027,0,18), GSPAN=G1-G0;
+const toT = iso=>Date.UTC(...iso.split('-').map((v,i)=>i===1?v-1:+v));
+function renderMaster(){
+  const body=$('mbody'); body.innerHTML='';
+  const today=Date.now(), tp=Math.min(100,Math.max(0,(today-G0)/GSPAN*100));
+  ROWS.forEach(r=>{
+    const id=r.id, leaf=id.includes('.'), lv=LEVEL(id), [s,f]=spanOf(id), tr=document.createElement('tr');
+    if(!leaf) tr.className='s'+lv;
+    const l=(toT(s)-G0)/GSPAN*100, w=(toT(f)+864e5-toT(s))/GSPAN*100;
+    const p=leaf?leafPct(id):summaryPct(id);
+    const duct=id.endsWith('.4')&&leaf;
+    tr.innerHTML=`<td class="ctr">${id}</td><td style="padding-left:${8+Math.max(0,lv-1)*14}px" title="${r.n}">${r.n}${r.th?`<span class="th">${r.th}</span>`:''}</td>
+     <td class="num">${days(s,f)}</td><td class="ctr">${fmt(s)}</td><td class="ctr${duct?' ductf':''}">${fmt(f)}</td>
+     <td class="pctc"><i style="width:${Math.round(p*100)}%"></i>${leaf?`<input type="number" min="0" max="100" step="1" value="${Math.round(p*100)}" aria-label="% complete, ${id} ${r.n}">`:`<span>${Math.round(p*100)}%</span>`}</td>
+     <td class="gan"><b style="left:${l}%;width:${w}%"><u style="width:${Math.round(p*100)}%"></u></b><div class="today" style="left:${tp}%"></div></td>`;
+    if(leaf) tr.querySelector('input').addEventListener('input',e=>{ const v=Math.max(0,Math.min(100,+e.target.value||0)); setPct(id,v/100); refreshMasterPct(); });
+    body.append(tr);
+  });
+}
+function refreshMasterPct(){
+  [...$('mbody').rows].forEach((tr,i)=>{ const r=ROWS[i], leaf=r.id.includes('.'); const p=leaf?leafPct(r.id):summaryPct(r.id);
+    tr.querySelector('.pctc i').style.width=Math.round(p*100)+'%'; tr.querySelector('.gan u').style.width=Math.round(p*100)+'%';
+    if(!leaf) tr.querySelector('.pctc span').textContent=Math.round(p*100)+'%'; });
+}
+$('wDuct').value=WD;
+$('wDuct').addEventListener('input',e=>{ WD=Math.max(0,Math.min(100,+e.target.value||0)); markDirty('master'); try{ localStorage.setItem('sg38:w',JSON.stringify(WD)); }catch(err){} refreshMasterPct(); });
+$('resetPct').onclick=()=>{ markDirty('master'); PCT={}; try{ localStorage.removeItem('sg38:pct'); }catch(e){} renderMaster(); toast('% values reset to the 29 Nov 2026 schedule.'); };
+addEventListener('hashchange',fromHash);
+
+/* ---------- zone table (built once) ---------- */
+const zb = $('zones');
+for(let i=0;i<6;i++){
+  const tr=document.createElement('tr');
+  tr.innerHTML=`<td class="zc"><span class="badge">Z${i+1}</span></td>
+   <td><input type="text" data-k="name" aria-label="Zone ${i+1} name"></td>
+   <td><input type="date" data-k="start" aria-label="Zone ${i+1} plan start"></td>
+   <td><input type="date" data-k="finish" aria-label="Zone ${i+1} plan finish"></td>
+   <td><input type="text" data-k="team" aria-label="Zone ${i+1} team"></td>
+   <td><input type="text" data-k="remark" aria-label="Zone ${i+1} remark"></td>`;
+  tr.querySelectorAll('input').forEach(inp=>inp.addEventListener('input',()=>{ S.zones[i][inp.dataset.k]=inp.value; save(); renderMarks(); }));
+  zb.append(tr);
+}
+function fillZones(){
+  [...zb.rows].forEach((tr,i)=>{ tr.querySelectorAll('input').forEach(inp=>inp.value=S.zones[i][inp.dataset.k]||''); });
+  markUsed();
+}
+function zoneMarks(){ return S.marks.filter(m=>!m.k||m.k==='zone'); }
+function markUsed(){ const used=new Set(zoneMarks().map(m=>m.z)); [...zb.rows].forEach((tr,i)=>tr.classList.toggle('used',used.has(i))); }
+$('notes').addEventListener('input',e=>{ S.notes=e.target.value; save(); });
+$('scale').addEventListener('input',e=>{ S.scale=e.target.value; save(); });
+$('finish').addEventListener('input',e=>{ S.finish=e.target.value; save(); });
+[['contractor','contractor'],['workers','workers'],['dwg','dwg'],['rev','rev']].forEach(([i,k])=>$(i).addEventListener('input',e=>{ S[k]=e.target.value; save(); }));
+
+/* ---------- open a sheet ---------- */
+async function open_(f,t){
+  showPlan(); floor=f; trade=t; const my=++token;
+  S = Object.assign(blank(), ls.get('sg38:'+key())||{});
+  normS();
+  if(DB&&!dirty.has(key())){ try{ const sn=await DB.doc('sheets/'+key()).get(); if(my!==token) return; if(sn.exists){ S=Object.assign(blank(),sn.data()); normS(); ls.set('sg38:'+key(),S); } }catch(e){} }
+  document.querySelectorAll('#floors button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.f===f));
+  document.querySelectorAll('#trades button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));
+  const T=TRADES[t], fl=FLOORS[f-1];
+  $('sheet').dataset.trade=t;
+  const SHT=SHEETS[key()]||{t:['',''],dwg:'',sh:''};
+  $('title').textContent = `FLOOR ${f} – ${T.name} PLAN – SKY GROUND RESIDENCE 38 (HVAC) 1st FIX`;
+  $('titleTh').textContent = `แผนผังชั้น ${f} – ${T.th} – สกายกราวด์ เรสซิเดนซ์ 38 (HVAC) งานติดตั้งรอบแรก`;
+  $('fhtitle').textContent = `DRAWING AREA / พื้นที่แบบ   Floor ${f} – ${T.frame} / ชั้น ${f} – ${T.th}`;
+  $('tbTitle').innerHTML=''; SHT.t.forEach((x,i)=>{ const d=document.createElement(i?'span':'div'); if(i) d.className='th'; d.textContent=x; $('tbTitle').append(d); });
+  $('tbSheet').textContent=SHT.sh;
+  $('dwg').value = S.dwg || SHT.dwg; $('rev').value = S.rev ?? '0';
+  $('phead').innerHTML = '';
+  { const h=document.createElement('div'); h.textContent=`${T.name} – PROGRESS (linked to Master Schedule)`; const s=document.createElement('span'); s.className='th'; s.textContent=`ความคืบหน้างาน${T.prog} (เชื่อมโยงกับ Master Schedule)`; $('phead').append(h,s); }
+  // progress rows
+  const pb=$('prog'); pb.innerHTML=''; let maxFin='';
+  fl.areas.forEach(([name,id],ai)=>{
+    const d=DATA[id][t], tr=document.createElement('tr'), nm=byId[id].n, nth=byId[id].th||'';
+    const remark=`<td><input type="text" data-r="${ai}" aria-label="Remark, ${nm}" value="${(S.pr[ai]||'').replace(/"/g,'&quot;')}"></td>`;
+    if(d){ if(d[1]>maxFin) maxFin=d[1];
+      tr.innerHTML=`<td title="${nm}">${nm}<span class="th">${nth}</span></td><td class="c">${fmt(d[0])}</td><td class="c fin ${t==='duct'?'duct':''}">${fmt(d[1])}</td><td class="pct"><i style="width:${Math.round(d[2]*100)}%"></i><input type="number" min="0" max="100" step="1" value="${Math.round(d[2]*100)}" aria-label="% complete, ${name}" style="position:relative;text-align:center;width:70%;font-weight:600"><span style="position:relative">%</span></td>${remark}`;
+      const inp=tr.querySelector('.pct input'), bar=tr.querySelector('i');
+      inp.addEventListener('input',()=>{ const v=Math.max(0,Math.min(100,+inp.value||0)); setPct(d[3],v/100); bar.style.width=v+'%'; });
+    } else tr.innerHTML=`<td>${nm}<span class="th">${nth}</span></td><td colspan="3" style="font-size:.75cqw;font-style:italic">No ${TSHORT[t]} line in Master Schedule</td>${remark}`;
+    const ri=tr.querySelector('input[data-r]'); ri.addEventListener('input',()=>{ S.pr[ai]=ri.value; save(); });
+    pb.append(tr);
+  });
+  const fin=$('finish'); fin.classList.toggle('duct',t==='duct');
+  fin.value = S.finish || maxFin || '';
+  $('scale').value=S.scale||''; $('notes').value=S.notes||''; $('contractor').value=S.contractor||''; $('workers').value=S.workers||'';
+  fillZones();
+  history.replaceState(null,'',`#f${f}-${t}`);
+  // drawing
+  await loadDrawing(my);
+}
+
+/* ---------- drawing viewer ---------- */
+const view=$('view'), stage=$('stage'), cv=$('cv');
+let pdfDoc=null, imgOK=false, V={x:0,y:0,k:1}, SW=1000, SH=700, moved=false, tool='pan', hasFile=false;
+function setTool(t){ tool=t; [['tPan','pan'],['tZone','zone'],['tHl','hl'],['tTx','tx']].forEach(([i,n])=>$(i).setAttribute('aria-pressed',t===n)); view.classList.toggle('pan',t==='pan'); view.classList.toggle('zone',t!=='pan'); }
+$('tPan').onclick=()=>setTool('pan'); $('tZone').onclick=()=>setTool('zone'); $('tHl').onclick=()=>setTool('hl'); $('tTx').onclick=()=>setTool('tx');
+function enable(on){ hasFile=on; ['tPan','tZone','tHl','tTx','hlColor','zout','zfit','zin','clearZ','remove','dl'].forEach(i=>$(i).disabled=!on); $('attach').textContent = on?'Replace drawing':'Attach PDF / image'; $('drop').hidden=on; stage.hidden=!on; if(!on){ setTool('pan'); $('page').hidden=true; } }
+function apply(){ stage.style.transform=`translate(${V.x}px,${V.y}px) scale(${V.k})`; stage.style.setProperty('--inv',1/V.k); }
+function fit(){ const vw=view.clientWidth, vh=view.clientHeight; V.k=Math.min(vw/SW,vh/SH); V.x=(vw-SW*V.k)/2; V.y=(vh-SH*V.k)/2; moved=false; apply(); }
+new ResizeObserver(()=>{ if(hasFile&&!moved) fit(); }).observe(view);
+function zoomAt(f,cx,cy){ const k=Math.min(12,Math.max(.1,V.k*f)); const r=k/V.k; V.x=cx-(cx-V.x)*r; V.y=cy-(cy-V.y)*r; V.k=k; moved=true; apply(); }
+$('zin').onclick=()=>zoomAt(1.3,view.clientWidth/2,view.clientHeight/2);
+$('zout').onclick=()=>zoomAt(1/1.3,view.clientWidth/2,view.clientHeight/2);
+$('zfit').onclick=fit;
+view.addEventListener('wheel',e=>{ if(!hasFile) return; e.preventDefault(); const r=view.getBoundingClientRect(); zoomAt(e.deltaY<0?1.12:1/1.12,e.clientX-r.left,e.clientY-r.top); },{passive:false});
+
+let drag=null, draft=null;
+view.addEventListener('pointerdown',e=>{
+  if(!hasFile||e.target.closest('.tag,.tbox')) return;
+  view.setPointerCapture(e.pointerId);
+  if(tool==='pan'){ drag={sx:e.clientX,sy:e.clientY,x:V.x,y:V.y}; view.classList.add('dragging'); }
+  else if(tool==='tx'){
+    pend=toNorm(e);
+  }
+  else{
+    const p=toNorm(e); draft={kind:tool,x0:p.x,y0:p.y,el:document.createElement('div')}; draft.el.className='mark draft';
+    if(tool==='hl') draft.el.style.setProperty('--mc',$('hlColor').value); $('marks').append(draft.el); drawDraft(p);
+  }
+});
+view.addEventListener('pointermove',e=>{
+  if(drag){ V.x=drag.x+e.clientX-drag.sx; V.y=drag.y+e.clientY-drag.sy; moved=true; apply(); }
+  else if(draft) drawDraft(toNorm(e));
+});
+let pend=null;
+function endPtr(e){
+  if(pend){ const p=pend, c=$('hlColor').value; pend=null;
+    const m={id:mid(),k:'tx',p:S.page,x:p.x,y:p.y,c:c==='#FFC400'?'#C00000':c,t:'',s:18};
+    S.marks.push(m); save(); renderMarks(); focusMark(m.id); setTool('pan'); return; }
+  if(drag){ drag=null; view.classList.remove('dragging'); }
+  if(draft){
+    const p=toNorm(e), x=Math.min(draft.x0,p.x), y=Math.min(draft.y0,p.y), w=Math.abs(p.x-draft.x0), h=Math.abs(p.y-draft.y0);
+    const kind=draft.kind; draft.el.remove(); draft=null;
+    if(w>.01&&h>.01){
+      if(kind==='hl'){
+        const m={id:mid(),k:'hl',p:S.page,x,y,w,h,c:$('hlColor').value,t:''}; S.marks.push(m); save(); renderMarks(); focusMark(m.id); return;
+      }
+      const used=new Set(zoneMarks().map(m=>m.z)); let z=0; while(used.has(z)) z++;
+      if(z>5){ toast('All 6 zones are used. Remove one first.'); return; }
+      S.marks.push({id:mid(),k:'zone',z,p:S.page,x,y,w,h}); save(); renderMarks(); markUsed();
+      const inp=zb.rows[z].querySelector('input[data-k="name"]'); inp.focus({preventScroll:true});
+    }
+  }
+}
+view.addEventListener('pointerup',endPtr); view.addEventListener('pointercancel',endPtr);
+function toNorm(e){ const r=view.getBoundingClientRect(); const px=(e.clientX-r.left-V.x)/V.k, py=(e.clientY-r.top-V.y)/V.k; return {x:Math.min(1,Math.max(0,px/SW)), y:Math.min(1,Math.max(0,py/SH))}; }
+function drawDraft(p){ const x=Math.min(draft.x0,p.x),y=Math.min(draft.y0,p.y),w=Math.abs(p.x-draft.x0),h=Math.abs(p.y-draft.y0); Object.assign(draft.el.style,{left:x*100+'%',top:y*100+'%',width:w*100+'%',height:h*100+'%'}); }
+const mid=()=>Math.random().toString(36).slice(2,9);
+const tcol=c=>c==='#FFC400'?'#111':'#fff';
+function zoneLabel(m){ const z=S.zones[m.z]; const p=[`Z${m.z+1}`]; if(z.name) p.push(z.name); if(z.finish) p.push(fmt(z.finish)); return p.join(' · '); }
+function focusMark(id){ const el=$('marks').querySelector(`[data-id="${id}"]`); const f=el&&el.querySelector('input,.tin'); if(f){ f.focus({preventScroll:true}); setTimeout(()=>{ if(document.activeElement!==f) f.focus({preventScroll:true}); },30); } }
+function cbtn(label,fn,aria){ const b=document.createElement('button'); b.type='button'; b.textContent=label; b.setAttribute('aria-label',aria); b.onclick=fn; return b; }
+function renderMarks(){
+  const box=$('marks'); box.innerHTML='';
+  S.marks.forEach(m=>{ if(!m.id) m.id=mid(); });
+  S.marks.filter(m=>m.p===S.page).forEach(m=>{
+    const kind=m.k||'zone', el=document.createElement('div'); el.dataset.id=m.id;
+    const drop=()=>{ S.marks=S.marks.filter(q=>q!==m); save(); renderMarks(); markUsed(); };
+    if(kind==='tx'){
+      el.className='tbox'; Object.assign(el.style,{left:m.x*100+'%',top:m.y*100+'%',color:m.c,fontSize:(m.s||18)+'px'});
+      const t=document.createElement('div'); t.className='tin'; t.contentEditable='true'; t.setAttribute('role','textbox'); t.setAttribute('aria-label','Text on drawing'); t.textContent=m.t||'';
+      t.addEventListener('input',()=>{ m.t=t.innerText; save(); });
+      const ctl=document.createElement('span'); ctl.className='tctl';
+      ctl.append(cbtn('A−',()=>{ m.s=Math.max(8,(m.s||18)-3); el.style.fontSize=m.s+'px'; save(); },'Smaller text'),cbtn('A+',()=>{ m.s=Math.min(60,(m.s||18)+3); el.style.fontSize=m.s+'px'; save(); },'Larger text'),cbtn('×',drop,'Remove text'));
+      el.append(t,ctl); box.append(el); return;
+    }
+    el.className='mark'; Object.assign(el.style,{left:m.x*100+'%',top:m.y*100+'%',width:m.w*100+'%',height:m.h*100+'%'});
+    const tag=document.createElement('div'); tag.className='tag';
+    if(kind==='zone'){ const s=document.createElement('span'); s.textContent=zoneLabel(m); tag.append(s); }
+    else{
+      el.style.setProperty('--mc',m.c); tag.style.color=tcol(m.c);
+      const inp=document.createElement('input'); inp.type='text'; inp.value=m.t||''; inp.placeholder='Type note…'; inp.setAttribute('aria-label','Highlight note'); inp.size=Math.max(10,(m.t||'').length+2);
+      inp.addEventListener('input',()=>{ m.t=inp.value; inp.size=Math.max(10,inp.value.length+2); save(); });
+      tag.append(inp);
+    }
+    const x=document.createElement('button'); x.className='x'; x.type='button'; x.textContent='×'; x.setAttribute('aria-label',kind==='zone'?`Remove zone Z${m.z+1}`:'Remove highlight'); x.onclick=drop;
+    tag.append(x); el.append(tag); box.append(el);
+  });
+}
+$('clearZ').onclick=()=>{ if(!S.marks.length) return toast('Nothing drawn yet.'); S.marks=[]; save(); renderMarks(); markUsed(); toast('Marks cleared. Zone Plan rows are kept.'); };
+
+async function loadDrawing(my){
+  pdfDoc=null; enable(false); $('marks').innerHTML='';
+  let rec=await idb.get('sg38:'+key());
+  if(my!==token) return;
+  if(S.removed){ $('status').textContent='Drawing removed. Press Save to apply.'; return; }
+  const useLocal = rec && (rec.pending || !S.file || rec.assetId===S.file.id);
+  if(!useLocal && S.file){
+    try{
+      $('status').textContent='Loading drawing from the system…';
+      const r=await fetch(S.file.url||('/_blob/'+S.file.id)); if(!r.ok) throw new Error('fetch');
+      const blob=await r.blob(); if(my!==token) return;
+      rec={blob,type:S.file.type||blob.type,name:S.file.name,assetId:S.file.id,pending:false};
+      await idb.put('sg38:'+key(),rec);
+    }catch(err){ $('status').textContent='Could not load the saved drawing from the system.'; return; }
+  }
+  if(!rec){ $('status').textContent='No drawing attached to this sheet yet.'; return; }
+  try{ await showFile(rec.blob,rec.type,rec.name,my); if(rec.pending) $('status').textContent+=' (not saved to the system yet)'; }catch(err){ $('status').textContent='Could not open the saved drawing. Attach it again.'; }
+}
+async function showFile(blob,type,name,my){
+  const isPdf = type==='application/pdf' || /\.pdf$/i.test(name||'');
+  if(isPdf){
+    if(!window.pdfjsLib) throw new Error('pdf.js not loaded');
+    pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    const doc=await pdfjsLib.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise;
+    if(my!==token) return;
+    pdfDoc=doc;
+    const sel=$('page'); sel.innerHTML=''; for(let i=1;i<=doc.numPages;i++){ const o=document.createElement('option'); o.value=i; o.textContent=`Page ${i} / ${doc.numPages}`; sel.append(o); }
+    sel.hidden=doc.numPages<2; if(S.page>doc.numPages) S.page=1; sel.value=S.page;
+    await renderPdfPage(S.page,my);
+  } else {
+    const bmp=await createImageBitmap(blob); if(my!==token) return;
+    const sc=Math.min(1,3200/bmp.width); cv.width=Math.round(bmp.width*sc); cv.height=Math.round(bmp.height*sc);
+    cv.getContext('2d').drawImage(bmp,0,0,cv.width,cv.height); layoutStage(cv.width,cv.height); $('page').hidden=true;
+  }
+  enable(true); layoutStage(cv.width,cv.height); renderMarks(); fit();
+  $('status').textContent=`${name||'Drawing'} attached. Use Draw zone to outline an area, then set its dates in the Zone Plan.`;
+}
+async function renderPdfPage(n,my){
+  const page=await pdfDoc.getPage(n); const v1=page.getViewport({scale:1});
+  const sc=Math.min(3200/v1.width,5), vp=page.getViewport({scale:sc});
+  cv.width=Math.round(vp.width); cv.height=Math.round(vp.height);
+  await page.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
+  if(my!==undefined&&my!==token) return;
+  layoutStage(cv.width,cv.height);
+}
+function layoutStage(w,h){ SW=1000; SH=1000*h/w; stage.style.width=SW+'px'; stage.style.height=SH+'px'; }
+$('page').addEventListener('change',async e=>{ S.page=+e.target.value; save(); await renderPdfPage(S.page); renderMarks(); fit(); });
+
+/* attach */
+async function attach(file){
+  if(!file) return;
+  const ok = /^(application\/pdf|image\/(png|jpeg|webp))$/.test(file.type) || /\.(pdf|png|jpe?g|webp)$/i.test(file.name);
+  if(!ok) return toast('Choose a PDF, PNG or JPG file.');
+  const my=++token;
+  $('status').textContent='Opening drawing…';
+  try{
+    S.page=1; S.removed=false; await showFile(file,file.type,file.name,my);
+    await idb.put('sg38:'+key(),{blob:file,type:file.type,name:file.name,pending:true}); save();
+  }catch(err){ $('status').textContent='Could not open that file. Try another PDF or an image.'; }
+}
+$('attach').onclick=()=>$('file').click(); $('dropBtn').onclick=()=>$('file').click();
+$('file').addEventListener('change',e=>{ attach(e.target.files[0]); e.target.value=''; });
+['dragenter','dragover'].forEach(ev=>view.addEventListener(ev,e=>{ e.preventDefault(); $('drop').classList.add('over'); }));
+['dragleave','drop'].forEach(ev=>view.addEventListener(ev,e=>{ e.preventDefault(); $('drop').classList.remove('over'); }));
+view.addEventListener('drop',e=>attach(e.dataTransfer.files[0]));
+let DL=null;
+async function exportPng(){
+  const c=document.createElement('canvas'); c.width=cv.width; c.height=cv.height; const x=c.getContext('2d'); x.drawImage(cv,0,0);
+  const f=cv.width/SW, zc=getComputedStyle($('sheet')).getPropertyValue('--mc').trim()||'#C55A11';
+  S.marks.filter(m=>m.p===S.page).forEach(m=>{
+    const kind=m.k||'zone', px=m.x*c.width, py=m.y*c.height;
+    if(kind==='tx'){
+      const fs=(m.s||18)*f, lines=String(m.t||'').split('\n'); x.font=`600 ${fs}px sans-serif`;
+      const w=Math.max(fs*3,...lines.map(l=>x.measureText(l).width))+12*f, h=lines.length*fs*1.25+6*f;
+      x.fillStyle='rgba(255,255,255,.85)'; x.fillRect(px,py,w,h); x.strokeStyle=m.c; x.lineWidth=f; x.setLineDash([4*f,3*f]); x.strokeRect(px,py,w,h); x.setLineDash([]);
+      x.fillStyle=m.c; x.textBaseline='top'; lines.forEach((l,i)=>x.fillText(l,px+6*f,py+3*f+i*fs*1.25)); return;
+    }
+    const col=kind==='zone'?zc:m.c, w=m.w*c.width, h=m.h*c.height;
+    x.globalAlpha=.15; x.fillStyle=col; x.fillRect(px,py,w,h); x.globalAlpha=1; x.strokeStyle=col; x.lineWidth=2*f; x.strokeRect(px,py,w,h);
+    const label=kind==='zone'?zoneLabel(m):(m.t||'');
+    if(label){ x.font=`600 ${13*f}px sans-serif`; x.textBaseline='middle'; const tw=x.measureText(label).width+12*f; x.fillStyle=col; x.fillRect(px,py-19*f,tw,19*f); x.fillStyle=kind==='zone'?'#fff':tcol(m.c); x.fillText(label,px+6*f,py-9.5*f); }
+  });
+  const blob=await new Promise(r=>c.toBlob(r,'image/png'));
+  await DL.save({filename:`Floor${floor}-${trade}-marked-drawing.png`,data:blob});
+}
+$('dl').onclick=async()=>{ if(!DL||!hasFile) return; try{ await exportPng(); }catch(e){ if(!e||e.code!=='declined') toast('Could not export the drawing.'); } };
+$('remove').onclick=async()=>{ await idb.del('sg38:'+key()); S.marks=[]; if(S.file) S.removed=true; save(); markUsed(); pdfDoc=null; enable(false); $('marks').innerHTML=''; $('status').textContent='Drawing removed from this sheet. Press Save to apply.'; };
+
+fromHash(); saveUI();
+dbReady.then(async()=>{ if(!DB) return; await cloudMaster(); fromHash(); });
+</script>
+
+</html>
