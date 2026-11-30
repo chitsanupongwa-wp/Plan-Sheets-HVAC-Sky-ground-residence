@@ -168,19 +168,26 @@ td.fin.duct{color:var(--blue)}
 .gan b u{position:absolute;left:0;top:0;bottom:0;background:var(--accent);opacity:.85;border-radius:1px}
 .gan .today{position:absolute;top:0;bottom:0;width:2px;background:#D9534F}
 .mt tr.s0 .gan b,.mt tr.s1 .gan b{top:6px;height:18px}
+
+.locked #attach,.locked #tZone,.locked #tHl,.locked #tTx,.locked #hlColor,.locked #clearZ,.locked #remove,.locked #drop .go,.locked .mark .tag .x,.locked .tbox .tctl,.locked #resetPct{display:none!important}
+.locked .sheet input:disabled,.locked .sheet textarea:disabled,.locked .mt input:disabled{opacity:1;color:inherit;-webkit-text-fill-color:currentColor;cursor:default}
+.locked .sheet input,.locked .sheet textarea{border-bottom-color:transparent}
+#authBox{display:flex;gap:8px;align-items:center}
+#pwForm{display:flex;gap:6px}
+#pw{border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:6px 8px;min-height:34px;width:150px}
 </style>
 
 <div class="app">
   <div class="top">
     <h1>Plan Sheets</h1>
-    <p>SKY GROUND RESIDENCE 38 (HVAC) 1st FIX · A3 landscape · 6 floors × 3 sheets · EN / ไทย · สร้างโดย Chitsanupong W.</p>
+    <p>SKY GROUND RESIDENCE 38 (HVAC) 1st FIX</p>
   </div>
 
   <div class="pickers" id="pickers">
     <div><span class="lbl">Page</span><div class="seg main"><button type="button" id="mBtn" aria-pressed="true">Master Schedule</button></div></div>
     <div><span class="lbl">Plan sheets · Floor</span><div class="seg" id="floors" role="group" aria-label="Floor"></div></div>
     <div><span class="lbl">Sheet</span><div class="seg trade" id="trades" role="group" aria-label="Sheet"></div></div>
-    <div class="savebar"><span class="st" id="saveSt" aria-live="polite"></span><button class="btn primary" id="saveBtn" type="button">Save to system</button></div>
+    <div class="savebar"><span id="authBox" hidden><button class="btn" id="editBtn" type="button">Edit (password)</button><form id="pwForm" hidden><input id="pw" type="password" placeholder="Password" autocomplete="current-password" aria-label="Edit password"><button class="btn primary" type="submit">OK</button></form></span><span class="st" id="saveSt" aria-live="polite"></span><button class="btn primary" id="saveBtn" type="button">Save to system</button></div>
   </div>
 
   <div id="masterView" class="stack">
@@ -340,22 +347,68 @@ const idb = {
 };
 
 /* ---------- system save (db + assets) ---------- */
-let DB=null, ASSETS=null, lastSaved=ls.get('sg38:lastSaved')||null;
+let DB=null, ASSETS=null, DL=null, lastSaved=ls.get('sg38:lastSaved')||null;
 const dirty = new Set(ls.get('sg38:dirty')||[]);
 function persistDirty(){ ls.set('sg38:dirty',[...dirty]); }
 function markDirty(k){ dirty.add(k); persistDirty(); saveUI(); }
 function saveUI(){
   const st=$('saveSt'), b=$('saveBtn'); if(!st) return;
   st.className='st';
+  if(API_MODE){ b.hidden=!EDIT; $('editBtn').textContent=EDIT?'Lock':'Edit (password)'; if(!EDIT){ st.textContent='View only. Click Edit and enter the password to make changes.'; return; } }
   if(!DB){ b.disabled=true; st.textContent='Edits are saved in this browser (local).'; return; }
   b.disabled=false;
   if(dirty.size){ st.classList.add('warn'); st.textContent=`Unsaved changes (${dirty.size} ${dirty.size>1?'items':'item'})`; b.textContent='Save to system'; }
   else{ st.classList.add('ok'); st.textContent='All changes saved'+(lastSaved?' · '+lastSaved:''); b.textContent='Saved'; }
 }
+const API_MODE = !(window.claude&&claude.use);
+let EDIT=false, PW=''; try{ PW=sessionStorage.getItem('sg38:pw')||''; }catch(e){}
+function lockUI(){ const L=API_MODE&&!EDIT; document.body.classList.toggle('locked',L);
+  document.querySelectorAll('#sheet input,#sheet textarea,#mbody input,#wDuct').forEach(i=>{ i.disabled=L; });
+  if(API_MODE) $('wLbl').hidden=!EDIT; }
+new MutationObserver(lockUI).observe(document.querySelector('.app'),{childList:true,subtree:true});
+async function api(path,opt={}){
+  const r=await fetch(path,Object.assign({headers:{'content-type':'application/json','x-edit-password':PW}},opt));
+  if(r.status===401){ EDIT=false; PW=''; try{ sessionStorage.removeItem('sg38:pw'); }catch(e){} lockUI(); saveUI(); throw new Error('Wrong or expired password. Click Edit and sign in again.'); }
+  if(!r.ok) throw new Error('Server error '+r.status);
+  return r.json();
+}
+function makeApiAdapters(){
+  DB={doc:p=>({
+    get:async()=>{ const d=await api('/api/doc?p='+encodeURIComponent(p)); return {exists:!!d.exists,data:()=>d.data}; },
+    set:async data=>{ await api('/api/doc',{method:'POST',headers:{'content-type':'application/json','x-edit-password':PW},body:JSON.stringify({p,data})}); }
+  })};
+  ASSETS={
+    upload:async(blob,o)=>{
+      const type=(o&&o.type)||blob.type||'application/octet-stream';
+      const s=await api('/api/upload',{method:'POST',headers:{'content-type':'application/json','x-edit-password':PW},body:JSON.stringify({type})});
+      const fd=new FormData(); fd.append('cacheControl','3600'); fd.append('',blob);
+      const r=await fetch(s.uploadUrl,{method:'PUT',body:fd}); if(!r.ok) throw new Error('Upload failed ('+r.status+')');
+      return {id:s.id,url:'/api/file?id='+encodeURIComponent(s.id),contentType:type};
+    },
+    delete:async id=>{ await api('/api/delete',{method:'POST',headers:{'content-type':'application/json','x-edit-password':PW},body:JSON.stringify({id})}); }
+  };
+  DL={save:async({filename,data})=>{ const a=document.createElement('a'); a.href=URL.createObjectURL(data); a.download=filename; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000); }};
+  $('dl').hidden=false;
+}
+async function tryAuth(pw){
+  const r=await fetch('/api/auth',{method:'POST',headers:{'content-type':'application/json','x-edit-password':pw}}); return r.ok;
+}
 const dbReady = (async()=>{
-  try{ if(window.claude&&claude.use){ DB=await claude.use('db'); ASSETS=await claude.use('assets'); $('wLbl').hidden=!ASSETS; DL=await claude.use('downloads'); $('dl').hidden=!DL; } }catch(e){ DB=null; }
+  try{
+    if(API_MODE){
+      $('authBox').hidden=false; makeApiAdapters();
+      if(PW){ try{ EDIT=await tryAuth(PW); }catch(e){} if(!EDIT) PW=''; }
+      lockUI();
+    } else if(window.claude&&claude.use){ DB=await claude.use('db'); ASSETS=await claude.use('assets'); $('wLbl').hidden=!ASSETS; DL=await claude.use('downloads'); $('dl').hidden=!DL; }
+  }catch(e){ DB=null; }
   saveUI();
 })();
+if(API_MODE){
+  $('editBtn').onclick=()=>{ if(EDIT){ EDIT=false; PW=''; try{ sessionStorage.removeItem('sg38:pw'); }catch(e){} lockUI(); saveUI(); fromHash(); } else { $('pwForm').hidden=!$('pwForm').hidden; if(!$('pwForm').hidden) $('pw').focus(); } };
+  $('pwForm').onsubmit=async e=>{ e.preventDefault(); const pw=$('pw').value; let ok=false; try{ ok=await tryAuth(pw); }catch(err){}
+    if(!ok){ toast('Wrong password.'); return; }
+    PW=pw; EDIT=true; try{ sessionStorage.setItem('sg38:pw',pw); }catch(e){} $('pw').value=''; $('pwForm').hidden=true; lockUI(); saveUI(); toast('Editing unlocked.'); fromHash(); };
+}
 const stamp = ()=>{ const d=new Date(); return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'})+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}); };
 async function saveSheet(k){
   if(S && k===key()){ clearTimeout(saveT); ls.set('sg38:'+k,S); }
@@ -616,7 +669,7 @@ async function loadDrawing(my){
   if(!useLocal && S.file){
     try{
       $('status').textContent='Loading drawing from the system…';
-      const r=await fetch(S.file.url||('/_blob/'+S.file.id)); if(!r.ok) throw new Error('fetch');
+      const r=await fetch(S.file.url||(API_MODE?'/api/file?id='+encodeURIComponent(S.file.id):'/_blob/'+S.file.id)); if(!r.ok) throw new Error('fetch');
       const blob=await r.blob(); if(my!==token) return;
       rec={blob,type:S.file.type||blob.type,name:S.file.name,assetId:S.file.id,pending:false};
       await idb.put('sg38:'+key(),rec);
@@ -672,7 +725,6 @@ $('file').addEventListener('change',e=>{ attach(e.target.files[0]); e.target.val
 ['dragenter','dragover'].forEach(ev=>view.addEventListener(ev,e=>{ e.preventDefault(); $('drop').classList.add('over'); }));
 ['dragleave','drop'].forEach(ev=>view.addEventListener(ev,e=>{ e.preventDefault(); $('drop').classList.remove('over'); }));
 view.addEventListener('drop',e=>attach(e.dataTransfer.files[0]));
-let DL=null;
 async function exportPng(){
   const c=document.createElement('canvas'); c.width=cv.width; c.height=cv.height; const x=c.getContext('2d'); x.drawImage(cv,0,0);
   const f=cv.width/SW, zc=getComputedStyle($('sheet')).getPropertyValue('--mc').trim()||'#C55A11';
