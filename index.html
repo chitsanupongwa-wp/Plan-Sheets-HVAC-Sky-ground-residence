@@ -409,7 +409,7 @@ function makeApiAdapters(){
   $('dl').hidden=false;
 }
 async function tryAuth(pw){
-  const r=await fetch('/api/auth',{method:'POST',headers:{'content-type':'application/json','x-edit-password':pw}}); return r.ok;
+  const r=await fetch('/api/auth',{method:'POST',headers:{'content-type':'application/json','x-edit-password':pw}}); window.__authStatus=r.status; return r.ok;
 }
 const dbReady = (async()=>{
   try{
@@ -426,7 +426,7 @@ if(API_MODE){
   window.__gate={showGate,hideGate}; $('gateCancel').onclick=hideGate; gate.addEventListener('keydown',e=>{ if(e.key==='Escape') hideGate(); });
   $('editBtn').onclick=()=>{ if(EDIT){ EDIT=false; PW=''; try{ sessionStorage.removeItem('sg38:pw'); }catch(e){} lockUI(); saveUI(); fromHash(); } else showGate(); };
   $('gateForm').onsubmit=async e=>{ e.preventDefault(); const pw=$('gatePw').value; let ok=false; $('gateErr').textContent=''; try{ ok=await tryAuth(pw); }catch(err){}
-    if(!ok){ $('gateErr').textContent='Wrong password.'; $('gatePw').select(); return; }
+    if(!ok){ const s=window.__authStatus; $('gateErr').textContent=(s&&s!==401)?('Server problem ('+s+'): the login service is not available. Check the deployment, not the password.'):'Wrong password.'; $('gatePw').select(); return; }
     PW=pw; EDIT=true; try{ sessionStorage.setItem('sg38:pw',pw); }catch(e){} $('gatePw').value=''; hideGate(); lockUI(); saveUI(); fromHash(); };
 }
 const stamp = ()=>{ const d=new Date(); return d.toLocaleDateString('en-GB',{day:'2-digit',month:''})+' '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}); };
