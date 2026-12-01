@@ -148,6 +148,7 @@ td.fin.duct{color:var(--blue)}
 .mhead label{display:flex;align-items:center;gap:8px;font-weight:500}
 .mhead input[type=number]{width:70px;border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:5px 8px;min-height:34px}
 .mnote{font-size:12.5px;color:var(--muted);max-width:90ch}
+.mt th{position:sticky}.mt .rz{position:absolute;top:0;right:-3px;width:7px;height:100%;cursor:col-resize;z-index:3;user-select:none;touch-action:none}.mt .rz:hover,.mt .rz.on{background:color-mix(in srgb,var(--accent) 45%,transparent)}@media print{.mt .rz{display:none}}
 .mwrap{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
 .mt{border-collapse:collapse;min-width:1100px;width:100%;table-layout:fixed;font-size:13px}
 .mt th,.mt td{border-bottom:1px solid var(--line);height:30px;padding:0 8px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -163,6 +164,7 @@ td.fin.duct{color:var(--blue)}
 .mt .pctc input{position:relative;width:100%;height:29px;border:0;background:transparent;text-align:center;font:600 12.5px var(--mono);padding:0 4px}
 .mt .pctc input:focus{background:color-mix(in srgb,var(--accent) 12%,transparent)}
 .mt .pctc span{position:relative;display:block;text-align:center;font:700 12.5px var(--mono)}
+.gh{min-width:420px}.gh .ghw{position:relative;height:32px}.gh span{position:absolute;top:0;bottom:0;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums;border-left:1px solid var(--line);width:calc(100%/15)}
 .gan{position:relative;padding:0 !important;background-image:repeating-linear-gradient(90deg,transparent 0,transparent calc(100%/15 - 1px),var(--line) calc(100%/15 - 1px),var(--line) calc(100%/15))}
 .gan b{position:absolute;top:8px;height:14px;border-radius:2px;background:color-mix(in srgb,var(--accent) 35%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 70%,transparent)}
 .gan b u{position:absolute;left:0;top:0;bottom:0;background:var(--accent);opacity:.85;border-radius:1px}
@@ -189,7 +191,7 @@ td.fin.duct{color:var(--blue)}
     <div><span class="lbl">Page</span><div class="seg main"><button type="button" id="mBtn" aria-pressed="true">Master Schedule</button></div></div>
     <div><span class="lbl">Plan sheets · Floor</span><div class="seg" id="floors" role="group" aria-label="Floor"></div></div>
     <div><span class="lbl">Sheet</span><div class="seg trade" id="trades" role="group" aria-label="Sheet"></div></div>
-    <div class="savebar"><span id="authBox" hidden><button class="btn" id="editBtn" type="button">Edit (password)</button><form id="pwForm" hidden><input id="pw" type="password" placeholder="Password" autocomplete="current-password" aria-label="Edit password"><button class="btn primary" type="submit">OK</button></form></span><span class="st" id="saveSt" aria-live="polite"></span><button class="btn primary" id="saveBtn" type="button">Save to system</button></div>
+    <div class="savebar"><span id="authBox" hidden><button class="btn" id="editBtn" type="button">Login (Password)</button><form id="pwForm" hidden><input id="pw" type="password" placeholder="Password" autocomplete="current-password" aria-label="Edit password"><button class="btn primary" type="submit">OK</button></form></span><span class="st" id="saveSt" aria-live="polite"></span><button class="btn primary" id="saveBtn" type="button">Save</button></div>
   </div>
 
   <div id="masterView" class="stack">
@@ -201,7 +203,7 @@ td.fin.duct{color:var(--blue)}
     <div class="mnote">Same logic as the Excel Master Schedule. Edit % Comp. on any task row; summary rows are calculated (Duct Work at the weight above, other trades by duration for the rest). The plan sheets read the same % values.</div>
     <div class="mwrap"><table class="mt" id="mt">
       <colgroup><col style="width:52px"><col style="width:360px"><col style="width:100px"><col style="width:98px"><col style="width:98px"><col style="width:84px"><col></colgroup>
-      <thead><tr><th>ID<span class="th">ลำดับ</span></th><th>Task Name<span class="th">รายการงาน</span></th><th style="text-align:right">Duration (days)<span class="th">ระยะเวลา (วัน)</span></th><th>Start<span class="th">เริ่ม</span></th><th>Finish<span class="th">เสร็จ</span></th><th style="text-align:center">% Comp.<span class="th">คืบหน้า</span></th><th>5 Oct 2026 → 17 Jan 2027 (weekly)</th></tr></thead>
+      <thead><tr><th>ID<span class="th">ลำดับ</span></th><th>Task Name<span class="th">รายการงาน</span></th><th style="text-align:right">Duration (days)<span class="th">ระยะเวลา (วัน)</span></th><th>Start<span class="th">เริ่ม</span></th><th>Finish<span class="th">เสร็จ</span></th><th style="text-align:center">% Comp.<span class="th">คืบหน้า</span></th><th class="gh" id="gh" style="padding:0"></th></tr></thead>
       <tbody id="mbody"></tbody></table></div>
   </div>
 
@@ -361,10 +363,10 @@ function markDirty(k){ dirty.add(k); persistDirty(); saveUI(); }
 function saveUI(){
   const st=$('saveSt'), b=$('saveBtn'); if(!st) return;
   st.className='st';
-  if(API_MODE){ b.hidden=!EDIT; $('editBtn').textContent=EDIT?'Lock':'Edit (password)'; if(!EDIT){ st.textContent='View only. Click Edit and enter the password to make changes.'; return; } }
+  if(API_MODE){ b.hidden=!EDIT; $('editBtn').textContent=EDIT?'Logout':'Login (Password)'; if(!EDIT){ st.textContent='View only. Click Login (Password) and enter the password to make changes.'; return; } }
   if(!DB){ b.disabled=true; st.textContent='Edits are saved in this browser (local).'; return; }
   b.disabled=false;
-  if(dirty.size){ st.classList.add('warn'); st.textContent=`Unsaved changes (${dirty.size} ${dirty.size>1?'items':'item'})`; b.textContent='Save to system'; }
+  if(dirty.size){ st.classList.add('warn'); st.textContent=`Unsaved changes (${dirty.size} ${dirty.size>1?'items':'item'})`; b.textContent='Save'; }
   else{ st.classList.add('ok'); st.textContent='All changes saved'+(lastSaved?' · '+lastSaved:''); b.textContent='Saved'; }
 }
 const API_MODE = !(window.claude&&claude.use);
@@ -375,7 +377,7 @@ function lockUI(){ const L=API_MODE&&!EDIT; document.body.classList.toggle('lock
 new MutationObserver(lockUI).observe(document.querySelector('.app'),{childList:true,subtree:true});
 async function api(path,opt={}){
   const r=await fetch(path,Object.assign({headers:{'content-type':'application/json','x-edit-password':PW}},opt));
-  if(r.status===401){ EDIT=false; PW=''; try{ sessionStorage.removeItem('sg38:pw'); }catch(e){} lockUI(); saveUI(); throw new Error('Wrong or expired password. Click Edit and sign in again.'); }
+  if(r.status===401){ EDIT=false; PW=''; try{ sessionStorage.removeItem('sg38:pw'); }catch(e){} lockUI(); saveUI(); throw new Error('Wrong or expired password. Click Login (Password) and sign in again.'); }
   if(!r.ok) throw new Error('Server error '+r.status);
   return r.json();
 }
@@ -484,9 +486,10 @@ function showPlan(){ $('masterView').hidden=true; $('planView').hidden=false; $(
 function setPct(id,v){ markDirty('master'); PCT[id]=Math.round(v*1000)/1000; try{ localStorage.setItem('sg38:pct',JSON.stringify(PCT)); }catch(e){} }
 
 /* ---------- Master Schedule page ---------- */
-const G0=Date.UTC(2026,9,5), G1=Date.UTC(2027,0,18), GSPAN=G1-G0;
+const G0=Date.UTC(2026,8,22), G1=Date.UTC(2027,0,5), GSPAN=G1-G0;
 const toT = iso=>Date.UTC(...iso.split('-').map((v,i)=>i===1?v-1:+v));
 function renderMaster(){
+  const gh0=$('gh'); if(gh0&&!gh0.children.length){ gh0.innerHTML='<div class="ghw"></div>'; } const gh=gh0&&gh0.firstChild; if(gh&&!gh.children.length){ for(let i=0;i<15;i++){ const d=new Date(G0+i*7*864e5), s=document.createElement('span'); s.style.left=(i*100/15)+'%'; s.textContent=d.getUTCDate()+'/'+(d.getUTCMonth()+1); gh.append(s);} }
   const body=$('mbody'); body.innerHTML='';
   const today=Date.now(), tp=Math.min(100,Math.max(0,(today-G0)/GSPAN*100));
   ROWS.forEach(r=>{
@@ -503,6 +506,25 @@ function renderMaster(){
     body.append(tr);
   });
 }
+
+/* resizable columns */
+(function(){
+  const tb=$('mt'); if(!tb) return; const cols=[...tb.querySelectorAll('colgroup col')], ths=[...tb.tHead.rows[0].cells];
+  const KEY='ps-colw'; let saved=null; try{ saved=JSON.parse(localStorage.getItem(KEY)||'null'); }catch(e){}
+  const def=cols.slice(0,-1).map(c=>parseInt(c.style.width,10)||80);
+  const fit=()=>{ const sum=cols.slice(0,-1).reduce((a,c)=>a+(parseInt(c.style.width,10)||0),0); tb.style.minWidth=(sum+420)+'px'; };
+  if(saved&&saved.length===def.length) saved.forEach((w,i)=>cols[i].style.width=w+'px'); fit();
+  const store=()=>{ try{ localStorage.setItem(KEY,JSON.stringify(cols.slice(0,-1).map(c=>parseInt(c.style.width,10)))); }catch(e){} };
+  ths.slice(0,-1).forEach((th,i)=>{
+    const h=document.createElement('span'); h.className='rz'; h.title='Drag to resize / double-click to reset'; th.append(h);
+    h.addEventListener('dblclick',()=>{ cols[i].style.width=def[i]+'px'; fit(); store(); });
+    h.addEventListener('pointerdown',e=>{ e.preventDefault(); h.setPointerCapture(e.pointerId); h.classList.add('on');
+      const x0=e.clientX, w0=parseInt(cols[i].style.width,10)||th.offsetWidth;
+      const mv=ev=>{ cols[i].style.width=Math.max(36,Math.round(w0+ev.clientX-x0))+'px'; fit(); };
+      const up=()=>{ h.classList.remove('on'); h.removeEventListener('pointermove',mv); h.removeEventListener('pointerup',up); store(); };
+      h.addEventListener('pointermove',mv); h.addEventListener('pointerup',up); });
+  });
+})();
 function refreshMasterPct(){
   [...$('mbody').rows].forEach((tr,i)=>{ const r=ROWS[i], leaf=r.id.includes('.'); const p=leaf?leafPct(r.id):summaryPct(r.id);
     tr.querySelector('.pctc i').style.width=Math.round(p*100)+'%'; tr.querySelector('.gan u').style.width=Math.round(p*100)+'%';
