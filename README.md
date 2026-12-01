@@ -9,7 +9,7 @@ Everyone can VIEW. Editing needs a password (set on the server).
 4. Vercel → Settings → Environment Variables (Production):
    - `SUPABASE_URL`          e.g. https://xxxx.supabase.co
    - `SUPABASE_SERVICE_KEY`  Supabase → Settings → API → service_role key (secret, server only)
-   - `EDIT_PASSWORD`         the password people type to edit
+   - (no EDIT_PASSWORD needed: the edit password hash is in api/_lib.js)
 5. Redeploy.
 
 Files: `index.html` app · `drawings/` preloaded drawings · `api/` password-checked endpoints · `schema.sql`.

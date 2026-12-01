@@ -189,7 +189,7 @@ td.fin.duct{color:var(--blue)}
 body.gated .app{visibility:hidden}
 </style>
 
-<div id="gate" role="dialog" aria-modal="true" aria-label="Login"><form class="box" id="gateForm"><h1>Plan Sheets</h1><p>SKY GROUND RESIDENCE 38 (HVAC) 1st FIX<br>Enter the password to continue.</p><input id="gatePw" type="password" placeholder="Password" autocomplete="current-password" aria-label="Password"><div class="err" id="gateErr" role="alert"></div><button type="submit">Login</button></form></div>
+<div id="gate" role="dialog" aria-modal="true" aria-label="Login"><form class="box" id="gateForm"><h1>Plan Sheets</h1><p>SKY GROUND RESIDENCE 38 (HVAC) 1st FIX<br>Enter the password to edit. Everyone can view without logging in.</p><input id="gatePw" type="password" placeholder="Password" autocomplete="current-password" aria-label="Password"><div class="err" id="gateErr" role="alert"></div><button type="submit">Login</button><button type="button" id="gateCancel" style="margin-top:8px;background:transparent;color:inherit;border:1px solid var(--line,#c8ceda)">Cancel (view only)</button></form></div>
 <div class="app">
   <div class="top">
     <h1>Plan Sheets</h1>
@@ -372,7 +372,7 @@ function markDirty(k){ dirty.add(k); persistDirty(); saveUI(); }
 function saveUI(){
   const st=$('saveSt'), b=$('saveBtn'); if(!st) return;
   st.className='st';
-  if(API_MODE){ b.hidden=!EDIT; $('editBtn').textContent=EDIT?'Logout':'Login (Password)'; if(!EDIT){ st.textContent='Please log in.'; return; } }
+  if(API_MODE){ b.hidden=!EDIT; $('editBtn').textContent=EDIT?'Logout':'Login (Password)'; if(!EDIT){ st.textContent='View only. Click Login (Password) and enter the password to make changes.'; return; } }
   if(!DB){ b.disabled=true; st.textContent='Edits are saved in this browser (local).'; return; }
   b.disabled=false;
   if(dirty.size){ st.classList.add('warn'); st.textContent=`Unsaved changes (${dirty.size} ${dirty.size>1?'items':'item'})`; b.textContent='Save'; }
@@ -416,15 +416,15 @@ const dbReady = (async()=>{
     if(API_MODE){
       $('authBox').hidden=false; makeApiAdapters();
       if(PW){ try{ EDIT=await tryAuth(PW); }catch(e){} if(!EDIT) PW=''; }
-      lockUI(); if(!EDIT) setTimeout(()=>window.__gate&&window.__gate.showGate(),0);
+      lockUI();
     } else if(window.claude&&claude.use){ DB=await claude.use('db'); ASSETS=await claude.use('assets'); $('wLbl').hidden=!ASSETS; DL=await claude.use('downloads'); $('dl').hidden=!DL; }
   }catch(e){ DB=null; }
   saveUI();
 })();
 if(API_MODE){
   const gate=$('gate'); const showGate=()=>{ gate.classList.add('on'); document.body.classList.add('gated'); setTimeout(()=>$('gatePw').focus(),50); }; const hideGate=()=>{ gate.classList.remove('on'); document.body.classList.remove('gated'); };
-  window.__gate={showGate,hideGate};
-  $('editBtn').onclick=()=>{ if(EDIT){ EDIT=false; PW=''; try{ sessionStorage.removeItem('sg38:pw'); }catch(e){} lockUI(); saveUI(); showGate(); } else showGate(); };
+  window.__gate={showGate,hideGate}; $('gateCancel').onclick=hideGate; gate.addEventListener('keydown',e=>{ if(e.key==='Escape') hideGate(); });
+  $('editBtn').onclick=()=>{ if(EDIT){ EDIT=false; PW=''; try{ sessionStorage.removeItem('sg38:pw'); }catch(e){} lockUI(); saveUI(); fromHash(); } else showGate(); };
   $('gateForm').onsubmit=async e=>{ e.preventDefault(); const pw=$('gatePw').value; let ok=false; $('gateErr').textContent=''; try{ ok=await tryAuth(pw); }catch(err){}
     if(!ok){ $('gateErr').textContent='Wrong password.'; $('gatePw').select(); return; }
     PW=pw; EDIT=true; try{ sessionStorage.setItem('sg38:pw',pw); }catch(e){} $('gatePw').value=''; hideGate(); lockUI(); saveUI(); fromHash(); };
